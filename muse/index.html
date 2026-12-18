@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#121a33">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Muse – Ai dùng?</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23121a33'/%3E%3Ccircle cx='22' cy='26' r='7' fill='%233d8bff'/%3E%3Ccircle cx='42' cy='26' r='7' fill='%23ff8a3d'/%3E%3Ccircle cx='22' cy='44' r='7' fill='%2336c48a'/%3E%3Ccircle cx='42' cy='44' r='7' fill='%23b36bff'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:dark;--bg:#121a33;--card:#1c2548;--ink:#f3f5fb;--mute:#a9b1cc;--line:#2c3763}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+main{max-width:520px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:34px;line-height:1.05;margin:8px 0 4px}
+.sub{color:var(--mute);margin:0 0 18px;font-size:15px}
+.who{display:grid;gap:12px}
+.btn{display:flex;align-items:center;gap:14px;width:100%;min-height:84px;padding:14px 18px;border:0;border-radius:18px;
+  color:#fff;text-decoration:none;font:inherit;text-align:left;cursor:pointer;position:relative;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.btn:active{transform:scale(.98)}
+.dot{width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.22);display:grid;place-items:center;font-weight:700;font-size:22px;flex:none}
+.nm{font-size:26px;font-weight:700;line-height:1.1}
+.br{font-size:14px;opacity:.9}
+.tag{position:absolute;right:14px;top:12px;background:#fff;color:#121a33;font-size:13px;font-weight:700;padding:2px 10px;border-radius:99px}
+.info{margin-top:18px;background:var(--card);border-radius:14px;padding:12px 16px;font-size:15px}
+.info b{color:#fff}
+ol.log{margin:6px 0 0;padding-left:20px;color:var(--mute);font-size:14px}
+details{margin-top:14px;background:var(--card);border-radius:14px;padding:4px 16px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+details ol{padding-left:20px;margin:4px 0 12px;font-size:15px}
+details li{margin:6px 0}
+.row{display:grid;grid-template-columns:5em minmax(0,1fr);gap:10px;align-items:center;margin:10px 0}
+select,input{font:16px system-ui,sans-serif;min-height:44px;width:100%;border-radius:10px;border:1px solid var(--line);background:#0e1428;color:var(--ink);padding:6px 10px}
+.small{color:var(--mute);font-size:13px;margin:8px 0 12px}
+button.plain{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;margin:4px 0 12px}
+@media (prefers-reduced-motion:reduce){.btn:active{transform:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Muse – Ai dùng?</h1>
+  <p class="sub">Bấm tên mình → mở Meta AI đã đăng nhập sẵn.</p>
+
+  <div class="who" id="who"></div>
+
+  <div class="info" id="info">Chưa ai dùng.</div>
+
+  <details>
+    <summary>Cài lần đầu (làm 1 lần cho mỗi người)</summary>
+    <ol>
+      <li>Mở trang này bằng <b>Chrome</b>. Menu ⋮ → <b>Thêm vào màn hình chính</b>.</li>
+      <li>Bấm nút từng người. Nếu máy chưa có trình duyệt đó → tự mở Google Play → <b>Cài đặt</b>.</li>
+      <li>Trong trình duyệt vừa mở: đăng nhập Meta AI bằng tài khoản Facebook/Meta <b>của đúng người đó</b>. Đánh dấu “Ghi nhớ đăng nhập”.</li>
+      <li>Từ giờ: mỗi trình duyệt = 1 người. <b>Không đăng nhập tài khoản người khác</b> trong trình duyệt đó, nếu không sẽ lẫn.</li>
+      <li>Muốn đổi trình duyệt của ai → mục “Cài đặt” bên dưới.</li>
+    </ol>
+  </details>
+
+  <details>
+    <summary>Cài đặt tên và trình duyệt</summary>
+    <div id="cfg"></div>
+    <p class="small">Mỗi người phải dùng một trình duyệt KHÁC nhau.</p>
+    <button class="plain" id="reset" type="button">Khôi phục mặc định</button>
+    <button class="plain" id="clr" type="button">Xoá nhật ký</button>
+  </details>
+</main>
+
+<script>
+{
+const BROWSERS = [
+  {id:'com.android.chrome',          name:'Chrome'},
+  {id:'org.mozilla.firefox',         name:'Firefox'},
+  {id:'com.microsoft.emmx',          name:'Edge'},
+  {id:'com.sec.android.app.sbrowser',name:'Samsung Internet'},
+  {id:'com.opera.browser',           name:'Opera'},
+  {id:'com.brave.browser',           name:'Brave'}
+];
+const DEFAULT = [
+  {name:'Bố',  color:'#2f6fe0', pkg:'com.android.chrome'},
+  {name:'Mẹ',  color:'#e0651f', pkg:'org.mozilla.firefox'},
+  {name:'Chị', color:'#1f9e6a', pkg:'com.microsoft.emmx'},
+  {name:'Em',  color:'#8a45d6', pkg:'com.sec.android.app.sbrowser'}
+];
+const TARGET = 'www.meta.ai/';
+const K_CFG = 'muse.cfg.v1', K_LOG = 'muse.log.v1';
+
+const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const bname = id => (BROWSERS.find(b => b.id === id) || {name:id}).name;
+
+let people = load(K_CFG, null);
+if (!Array.isArray(people) || people.length !== 4) people = structuredClone(DEFAULT);
+let log = load(K_LOG, []);
+if (!Array.isArray(log)) log = [];
+
+const intentUrl = pkg =>
+  'intent://' + TARGET + '#Intent;scheme=https;package=' + pkg +
+  ';S.browser_fallback_url=' + encodeURIComponent('https://play.google.com/store/apps/details?id=' + pkg) + ';end';
+
+const hhmm = t => { const d = new Date(t); return d.toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit'}) + ' ' +
+  d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}); };
+
+function nextIndex() {
+  if (!log.length) return 0;
+  const last = people.findIndex(p => p.name === log[0].name);
+  return last < 0 ? 0 : (last + 1) % people.length;
+}
+
+function render() {
+  const nx = nextIndex();
+  document.getElementById('who').innerHTML = people.map((p, i) => `
+    <a class="btn" href="${esc(intentUrl(p.pkg))}" data-i="${i}" style="background:${esc(p.color)}">
+      <span class="dot">${esc(p.name.slice(0,1))}</span>
+      <span><span class="nm">${esc(p.name)}</span><br><span class="br">Mở bằng ${esc(bname(p.pkg))}</span></span>
+      ${i === nx ? '<span class="tag">Lượt tới</span>' : ''}
+    </a>`).join('');
+
+  document.getElementById('info').innerHTML = log.length
+    ? `Lần cuối: <b>${esc(log[0].name)}</b> – ${esc(hhmm(log[0].t))}
+       <ol class="log">${log.slice(1,6).map(l => `<li>${esc(l.name)} – ${esc(hhmm(l.t))}</li>`).join('')}</ol>`
+    : 'Chưa ai dùng.';
+
+  document.getElementById('cfg').innerHTML = people.map((p, i) => `
+    <div class="row">
+      <input id="n${i}" value="${esc(p.name)}" aria-label="Tên người ${i+1}" maxlength="12">
+      <select id="b${i}" aria-label="Trình duyệt của ${esc(p.name)}">
+        ${BROWSERS.map(b => `<option value="${b.id}"${b.id === p.pkg ? ' selected' : ''}>${b.name}</option>`).join('')}
+      </select>
+    </div>`).join('');
+}
+
+document.getElementById('who').addEventListener('click', e => {
+  const a = e.target.closest('a.btn'); if (!a) return;
+  log.unshift({name: people[+a.dataset.i].name, t: Date.now()});
+  log = log.slice(0, 30); save(K_LOG, log);
+  setTimeout(render, 300);
+});
+
+document.getElementById('cfg').addEventListener('change', e => {
+  const m = e.target.id.match(/^([nb])(\d)$/); if (!m) return;
+  const p = people[+m[2]];
+  if (m[1] === 'n') p.name = e.target.value.trim() || p.name; else p.pkg = e.target.value;
+  save(K_CFG, people); render();
+});
+
+document.getElementById('reset').addEventListener('click', () => { people = structuredClone(DEFAULT); save(K_CFG, people); render(); });
+document.getElementById('clr').addEventListener('click', () => { log = []; save(K_LOG, log); render(); });
+
+render();
+}
+</script>
+</body>
+</html>
