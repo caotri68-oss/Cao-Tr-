@@ -34,6 +34,7 @@ details li{margin:6px 0}
 select,input{font:16px system-ui,sans-serif;min-height:44px;width:100%;border-radius:10px;border:1px solid var(--line);background:#0e1428;color:var(--ink);padding:6px 10px}
 .small{color:var(--mute);font-size:13px;margin:8px 0 12px}
 button.plain{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;margin:4px 0 12px}
+.foot{text-align:center;color:var(--mute);font-size:13px;margin-top:18px}
 @media (prefers-reduced-motion:reduce){.btn:active{transform:none}}
 </style>
 </head>
@@ -63,11 +64,23 @@ button.plain{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border
     <p class="small">Mỗi người phải dùng một trình duyệt KHÁC nhau.</p>
     <button class="plain" id="reset" type="button">Khôi phục mặc định</button>
     <button class="plain" id="clr" type="button">Xoá nhật ký</button>
+    <p class="small">Phiên bản <span class="ver"></span></p>
   </details>
+
+  <details>
+    <summary>Có gì mới</summary>
+    <ol class="small" id="news"></ol>
+  </details>
+
+  <p class="foot">Muse <span class="ver"></span></p>
 </main>
 
 <script>
 {
+const APP_VER = 'v1 · 18.12.26';
+const CHANGELOG = [
+  'v1 · 18.12.26 — Bản đầu: 4 nút Bố/Mẹ/Chị/Em, mỗi người 1 trình duyệt, nhật ký lần dùng, nhãn “Lượt tới”, bản APK.'
+];
 const BROWSERS = [
   {id:'com.android.chrome',          name:'Chrome'},
   {id:'org.mozilla.firefox',         name:'Firefox'},
@@ -148,6 +161,9 @@ document.getElementById('cfg').addEventListener('change', e => {
 document.getElementById('reset').addEventListener('click', () => { people = structuredClone(DEFAULT); save(K_CFG, people); render(); });
 document.getElementById('clr').addEventListener('click', () => { log = []; save(K_LOG, log); render(); });
 
+document.querySelectorAll('.ver').forEach(e => e.textContent = APP_VER);
+document.getElementById('news').innerHTML = CHANGELOG.map(l => `<li>${esc(l)}</li>`).join('');
+window.museRefresh = () => { log = load(K_LOG, []); if (!Array.isArray(log)) log = []; render(); };
 render();
 }
 </script>
