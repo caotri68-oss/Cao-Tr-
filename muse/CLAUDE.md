@@ -14,9 +14,6 @@ KHÔNG phải app AI Studio ở thư mục gốc repo (App.tsx, components/...) 
 ## Phiên bản
 Cùng số ở: APP_VER (index.html), versionCode + versionName (AndroidManifest.xml), CHANGELOG.md.
 
-ANDROID_SDK=... KEYSTORE=... KS_PASS=... android/build.sh
-Keystore KHÔNG nằm trong repo. Keystore v1 được tạo trên máy chủ Claude (phiên tạm) → nếu mất,
-bản sau phải gỡ app cũ rồi cài lại (mất nhật ký, không mất gì quan trọng).
 
 ## Dữ liệu
 localStorage (giữ nguyên tên khoá): muse.cfg.v1 (tên + trình duyệt, v1 có 4 người → tự bù lên 7),
@@ -29,4 +26,7 @@ APK tự mở người kế sau 3 giây; bản web cần 1 cú bấm (trình duy
 Không tự gõ/gửi vào Meta AI (không dùng Trợ năng) — đã chốt với Robert.
 
 ## Build
-Cần build-tools 35 (d8 của 34 lỗi với class do JDK 21 biên dịch).
+ANDROID_SDK=... KEYSTORE=... KS_PASS=... android/build.sh
+Keystore KHÔNG nằm trong repo. Keystore v1 được tạo trên máy chủ Claude (phiên tạm) → nếu mất,
+bản sau phải gỡ app cũ rồi cài lại (mất nhật ký, không mất gì quan trọng).
+Cần build-tools 35 (d8 của 34 lỗi với class do JDK 21 biên dịch). v1 và v2 cùng khoá ký (SHA-256 b21a2459…).
