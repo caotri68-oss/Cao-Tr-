@@ -2,10 +2,14 @@ package cz.robert.muse;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -27,6 +31,7 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         web.setWebViewClient(new Client());
+        web.addJavascriptInterface(new Bridge(), "MuseApp");
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
     }
@@ -35,6 +40,30 @@ public class MainActivity extends Activity {
         @Override
         public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             return handle(r.getUrl().toString());
+        }
+    }
+
+    /** Cầu nối cho index.html: chép chữ + mở trình duyệt (chạy được cả khi không có cú bấm). */
+    private final class Bridge {
+        @JavascriptInterface
+        public boolean copy(final String text) {
+            try {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(ClipData.newPlainText("Muse", text));
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void open(final String url) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    handle(url);
+                }
+            });
         }
     }
 
@@ -82,5 +111,12 @@ public class MainActivity extends Activity {
         super.onResume();
         // Quay lại app -> vẽ lại để "Lượt tới" và nhật ký luôn mới
         if (web != null) web.evaluateJavascript("window.museRefresh&&museRefresh()", null);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        // Rời app (sang trình duyệt) -> báo cho trang biết để "gửi dây chuyền" đếm đúng
+        if (web != null) web.evaluateJavascript("window.museAway&&museAway()", null);
     }
 }

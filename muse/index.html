@@ -8,63 +8,117 @@
 <title>Muse – Ai dùng?</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23121a33'/%3E%3Ccircle cx='22' cy='26' r='7' fill='%233d8bff'/%3E%3Ccircle cx='42' cy='26' r='7' fill='%23ff8a3d'/%3E%3Ccircle cx='22' cy='44' r='7' fill='%2336c48a'/%3E%3Ccircle cx='42' cy='44' r='7' fill='%23b36bff'/%3E%3C/svg%3E">
 <style>
-:root{color-scheme:dark;--bg:#121a33;--card:#1c2548;--ink:#f3f5fb;--mute:#a9b1cc;--line:#2c3763}
+:root{color-scheme:dark;--bg:#121a33;--card:#1c2548;--ink:#f3f5fb;--mute:#a9b1cc;--line:#2c3763;--ok:#36c48a;--acc:#ffb020}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
-main{max-width:520px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:34px;line-height:1.05;margin:8px 0 4px}
-.sub{color:var(--mute);margin:0 0 18px;font-size:15px}
-.who{display:grid;gap:12px}
-.btn{display:flex;align-items:center;gap:14px;width:100%;min-height:84px;padding:14px 18px;border:0;border-radius:18px;
-  color:#fff;text-decoration:none;font:inherit;text-align:left;cursor:pointer;position:relative;box-shadow:0 6px 18px rgba(0,0,0,.25)}
-.btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+main{max-width:560px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:32px;line-height:1.05;margin:6px 0 4px}
+h2{font-size:22px;line-height:1.15;margin:26px 0 4px}
+.sub{color:var(--mute);margin:0 0 14px;font-size:15px}
+.who{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.btn{display:flex;flex-direction:column;justify-content:center;min-height:78px;padding:10px 14px;border:0;border-radius:16px;
+  color:#fff;text-decoration:none;font:inherit;text-align:left;cursor:pointer;position:relative;box-shadow:0 5px 14px rgba(0,0,0,.25)}
+.btn:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .btn:active{transform:scale(.98)}
-.dot{width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.22);display:grid;place-items:center;font-weight:700;font-size:22px;flex:none}
-.nm{font-size:26px;font-weight:700;line-height:1.1}
-.br{font-size:14px;opacity:.9}
-.tag{position:absolute;right:14px;top:12px;background:#fff;color:#121a33;font-size:13px;font-weight:700;padding:2px 10px;border-radius:99px}
-.info{margin-top:18px;background:var(--card);border-radius:14px;padding:12px 16px;font-size:15px}
-.info b{color:#fff}
-ol.log{margin:6px 0 0;padding-left:20px;color:var(--mute);font-size:14px}
-details{margin-top:14px;background:var(--card);border-radius:14px;padding:4px 16px}
+.nm{font-size:21px;font-weight:700;line-height:1.15}
+.br{font-size:13px;opacity:.9}
+.tag{position:absolute;right:8px;top:6px;background:#fff;color:#121a33;font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px}
+.info{margin-top:12px;background:var(--card);border-radius:14px;padding:10px 14px;font-size:15px}
+ol.log{margin:4px 0 0;padding-left:20px;color:var(--mute);font-size:14px}
+.panel{background:var(--card);border-radius:16px;padding:14px}
+label.lb{display:block;font-size:14px;color:var(--mute);margin:0 0 4px}
+textarea,input[type=text],select{font:16px/1.45 system-ui,sans-serif;width:100%;border-radius:10px;border:1px solid var(--line);background:#0e1428;color:var(--ink);padding:10px 12px}
+textarea{min-height:120px;resize:vertical}
+input[type=text],select{min-height:44px}
+.ticks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:10px 0}
+.tick{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;border-radius:10px;background:#0e1428;border:1px solid var(--line);cursor:pointer;font-size:16px}
+.tick input{width:22px;height:22px;accent-color:var(--ok);flex:none}
+.tick i{width:12px;height:12px;border-radius:50%;flex:none}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;cursor:pointer}
+.go{width:100%;min-height:56px;border:0;border-radius:14px;background:var(--acc);color:#1a1300;font-size:19px;font-weight:700;margin-top:6px}
+.go:disabled{opacity:.45;cursor:default}
+.plain{font-size:15px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink)}
+.small{color:var(--mute);font-size:13px;margin:8px 0}
+#chain{position:sticky;top:0;z-index:5;margin:-16px -14px 12px;padding:14px;background:#2b2205;border-bottom:3px solid var(--acc)}
+#chain[hidden]{display:none}
+#chain .t{font-size:17px;font-weight:700}
+#chain .d{font-size:15px;color:#f1e3bd;margin:2px 0 10px}
+#chain .bar button{flex:1 1 auto}
+#chain .main{background:var(--acc);color:#1a1300;border:0;font-weight:700;min-height:52px;border-radius:12px;padding:8px 14px}
+.msg{border-top:1px solid var(--line);padding:12px 0}
+.msg:first-child{border-top:0}
+.msg .tx{white-space:pre-wrap;overflow-wrap:anywhere;margin:2px 0 8px}
+.msg .meta{font-size:13px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.chip{font-size:13px;padding:3px 9px;border-radius:99px;background:#0e1428;border:1px solid var(--line)}
+.chip.ok{border-color:var(--ok);color:#bff0da}
+details{margin-top:12px;background:var(--card);border-radius:14px;padding:2px 14px}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
 details ol{padding-left:20px;margin:4px 0 12px;font-size:15px}
 details li{margin:6px 0}
-.row{display:grid;grid-template-columns:5em minmax(0,1fr);gap:10px;align-items:center;margin:10px 0}
-select,input{font:16px system-ui,sans-serif;min-height:44px;width:100%;border-radius:10px;border:1px solid var(--line);background:#0e1428;color:var(--ink);padding:6px 10px}
-.small{color:var(--mute);font-size:13px;margin:8px 0 12px}
-button.plain{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;margin:4px 0 12px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px;align-items:center;margin:8px 0}
 .foot{text-align:center;color:var(--mute);font-size:13px;margin-top:18px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#fff;color:#121a33;padding:10px 16px;border-radius:12px;font-size:15px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:90vw}
+#toast[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){.btn:active{transform:none}}
 </style>
 </head>
 <body>
 <main>
+  <div id="chain" hidden aria-live="polite"></div>
+
   <h1>Muse – Ai dùng?</h1>
   <p class="sub">Bấm tên mình → mở Meta AI đã đăng nhập sẵn.</p>
-
   <div class="who" id="who"></div>
-
   <div class="info" id="info">Chưa ai dùng.</div>
+
+  <h2>Cập nhật thông tin gia đình</h2>
+  <p class="sub">Viết 1 lần → tích người nhận → gửi dây chuyền. Chỉ lưu trong máy này.</p>
+  <div class="panel">
+    <label class="lb" for="msg">Nội dung cần Muse ghi nhớ</label>
+    <textarea id="msg" placeholder="Ví dụ: Cả nhà về Việt Nam ngày 15.1.2027, bay từ Praha."></textarea>
+    <div class="ticks" id="ticks"></div>
+    <div class="bar">
+      <button class="plain" id="all" type="button">Chọn tất cả</button>
+      <button class="plain" id="none" type="button">Bỏ chọn</button>
+    </div>
+    <button class="go" id="send" type="button" disabled>Gửi dây chuyền</button>
+    <p class="small">Cách gửi: app chép sẵn tin và mở Muse từng người → bạn <b>nhấn giữ ô chat → Dán → Gửi</b> → bấm <b>Quay lại</b> → app tự mở người kế tiếp.</p>
+  </div>
+
+  <h2>Tin đã gửi</h2>
+  <div class="panel" id="msgs"></div>
 
   <details>
     <summary>Cài lần đầu (làm 1 lần cho mỗi người)</summary>
     <ol>
-      <li>Mở trang này bằng <b>Chrome</b>. Menu ⋮ → <b>Thêm vào màn hình chính</b>.</li>
       <li>Bấm nút từng người. Nếu máy chưa có trình duyệt đó → tự mở Google Play → <b>Cài đặt</b>.</li>
-      <li>Trong trình duyệt vừa mở: đăng nhập Meta AI bằng tài khoản Facebook/Meta <b>của đúng người đó</b>. Đánh dấu “Ghi nhớ đăng nhập”.</li>
-      <li>Từ giờ: mỗi trình duyệt = 1 người. <b>Không đăng nhập tài khoản người khác</b> trong trình duyệt đó, nếu không sẽ lẫn.</li>
-      <li>Muốn đổi trình duyệt của ai → mục “Cài đặt” bên dưới.</li>
+      <li>Trong trình duyệt vừa mở: đăng nhập Meta AI bằng tài khoản <b>của đúng người đó</b>, chọn ghi nhớ đăng nhập.</li>
+      <li>Mỗi trình duyệt = 1 người. Không đăng nhập tài khoản người khác vào đó.</li>
     </ol>
   </details>
 
   <details>
-    <summary>Cài đặt tên và trình duyệt</summary>
+    <summary>Cài đặt</summary>
     <div id="cfg"></div>
     <p class="small">Mỗi người phải dùng một trình duyệt KHÁC nhau.</p>
-    <button class="plain" id="reset" type="button">Khôi phục mặc định</button>
-    <button class="plain" id="clr" type="button">Xoá nhật ký</button>
+    <label class="lb" for="pre">Câu mở đầu mỗi tin</label>
+    <input type="text" id="pre">
+    <div class="bar" style="margin-top:10px">
+      <button class="plain" id="reset" type="button">Khôi phục tên & trình duyệt</button>
+      <button class="plain" id="clr" type="button">Xoá nhật ký mở app</button>
+    </div>
     <p class="small">Phiên bản <span class="ver"></span></p>
+  </details>
+
+  <details>
+    <summary>Sao lưu / khôi phục</summary>
+    <p class="small">Sao lưu = chép toàn bộ (tên, trình duyệt, tin đã gửi) để dán cất vào Ghi chú hoặc Google Keep.</p>
+    <button class="plain" id="bak" type="button">Chép bản sao lưu</button>
+    <label class="lb" for="imp" style="margin-top:10px">Dán bản sao lưu vào đây để khôi phục</label>
+    <textarea id="imp" style="min-height:80px"></textarea>
+    <button class="plain" id="doimp" type="button" style="margin:8px 0 12px">Khôi phục</button>
   </details>
 
   <details>
@@ -74,97 +128,306 @@ button.plain{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border
 
   <p class="foot">Muse <span class="ver"></span></p>
 </main>
+<div id="toast" hidden role="status"></div>
 
 <script>
 {
-const APP_VER = 'v1 · 18.12.26';
+const APP_VER = 'v2 · 20.12.26';
 const CHANGELOG = [
+  'v2 · 20.12.26 — Thêm Bà ngoại, Gia Linh 1, Gia Linh 2 (7 người). Thêm “Cập nhật thông tin gia đình”: viết 1 lần, tích người nhận, gửi dây chuyền; danh sách tin đã gửi ai ✅ ai ⬜; sao lưu / khôi phục.',
   'v1 · 18.12.26 — Bản đầu: 4 nút Bố/Mẹ/Chị/Em, mỗi người 1 trình duyệt, nhật ký lần dùng, nhãn “Lượt tới”, bản APK.'
 ];
 const BROWSERS = [
-  {id:'com.android.chrome',          name:'Chrome'},
-  {id:'org.mozilla.firefox',         name:'Firefox'},
-  {id:'com.microsoft.emmx',          name:'Edge'},
-  {id:'com.sec.android.app.sbrowser',name:'Samsung Internet'},
-  {id:'com.opera.browser',           name:'Opera'},
-  {id:'com.brave.browser',           name:'Brave'}
+  {id:'com.android.chrome',            name:'Chrome'},
+  {id:'org.mozilla.firefox',           name:'Firefox'},
+  {id:'com.microsoft.emmx',            name:'Edge'},
+  {id:'com.sec.android.app.sbrowser',  name:'Samsung Internet'},
+  {id:'com.vivaldi.browser',           name:'Vivaldi'},
+  {id:'com.duckduckgo.mobile.android', name:'DuckDuckGo'},
+  {id:'com.brave.browser',             name:'Brave'},
+  {id:'com.opera.browser',             name:'Opera'}
 ];
 const DEFAULT = [
-  {name:'Bố',  color:'#2f6fe0', pkg:'com.android.chrome'},
-  {name:'Mẹ',  color:'#e0651f', pkg:'org.mozilla.firefox'},
-  {name:'Chị', color:'#1f9e6a', pkg:'com.microsoft.emmx'},
-  {name:'Em',  color:'#8a45d6', pkg:'com.sec.android.app.sbrowser'}
+  {name:'Bố',        color:'#2f6fe0', pkg:'com.android.chrome'},
+  {name:'Mẹ',        color:'#e0651f', pkg:'org.mozilla.firefox'},
+  {name:'Chị',       color:'#1f9e6a', pkg:'com.microsoft.emmx'},
+  {name:'Em',        color:'#8a45d6', pkg:'com.sec.android.app.sbrowser'},
+  {name:'Bà ngoại',  color:'#c23d6a', pkg:'com.vivaldi.browser'},
+  {name:'Gia Linh 1',color:'#0d8a9e', pkg:'com.duckduckgo.mobile.android'},
+  {name:'Gia Linh 2',color:'#a8620a', pkg:'com.brave.browser'}
 ];
+const DEF_PRE = 'Hãy ghi nhớ thông tin gia đình sau:';
 const TARGET = 'www.meta.ai/';
-const K_CFG = 'muse.cfg.v1', K_LOG = 'muse.log.v1';
+const K = {cfg:'muse.cfg.v1', log:'muse.log.v1', msgs:'muse.msgs.v1', chain:'muse.chain.v1', pre:'muse.pre.v1', draft:'muse.draft.v1'};
+const App = window.MuseApp || null;   // có khi chạy trong APK
 
+const $ = id => document.getElementById(id);
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const bname = id => (BROWSERS.find(b => b.id === id) || {name:id}).name;
+const hhmm = t => { const d = new Date(t); return d.toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit'}) + ' ' +
+  d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}); };
 
-let people = load(K_CFG, null);
-if (!Array.isArray(people) || people.length !== 4) people = structuredClone(DEFAULT);
-let log = load(K_LOG, []);
-if (!Array.isArray(log)) log = [];
+/* ---------- dữ liệu ---------- */
+function loadPeople() {
+  let p = load(K.cfg, null);
+  if (!Array.isArray(p) || !p.length) p = [];
+  p = p.slice(0, DEFAULT.length).filter(x => x && x.name && x.pkg);
+  for (let i = p.length; i < DEFAULT.length; i++) p.push({...DEFAULT[i]});   // v1 có 4 người → thêm 3
+  p.forEach((x, i) => { if (!x.color) x.color = DEFAULT[i].color; });
+  return p;
+}
+let people = loadPeople(); save(K.cfg, people);
+let log   = load(K.log, []);   if (!Array.isArray(log)) log = [];
+let msgs  = load(K.msgs, []);  if (!Array.isArray(msgs)) msgs = [];
+let chain = load(K.chain, null);
+let pre   = load(K.pre, DEF_PRE);
+let away  = false, timer = null, lastDone = null;
 
 const intentUrl = pkg =>
   'intent://' + TARGET + '#Intent;scheme=https;package=' + pkg +
   ';S.browser_fallback_url=' + encodeURIComponent('https://play.google.com/store/apps/details?id=' + pkg) + ';end';
+const fullText = m => (m.pre ? m.pre + '\n' : '') + m.text;
+const msgById = id => msgs.find(m => m.id === id);
 
-const hhmm = t => { const d = new Date(t); return d.toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit'}) + ' ' +
-  d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}); };
+function toast(t) {
+  const el = $('toast'); el.textContent = t; el.hidden = false;
+  clearTimeout(toast.h); toast.h = setTimeout(() => el.hidden = true, 2600);
+}
 
+async function copy(text) {
+  if (App) { try { if (App.copy(text)) return true; } catch {} }
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  try {
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok;
+  } catch { return false; }
+}
+
+function addLog(i) { log.unshift({name: people[i].name, t: Date.now()}); log = log.slice(0, 30); save(K.log, log); }
+
+function openPerson(i) {
+  const url = intentUrl(people[i].pkg);
+  if (App) App.open(url); else location.href = url;
+}
+
+/* ---------- vẽ ---------- */
 function nextIndex() {
   if (!log.length) return 0;
   const last = people.findIndex(p => p.name === log[0].name);
   return last < 0 ? 0 : (last + 1) % people.length;
 }
 
-function render() {
+function renderWho() {
   const nx = nextIndex();
-  document.getElementById('who').innerHTML = people.map((p, i) => `
+  $('who').innerHTML = people.map((p, i) => `
     <a class="btn" href="${esc(intentUrl(p.pkg))}" data-i="${i}" style="background:${esc(p.color)}">
-      <span class="dot">${esc(p.name.slice(0,1))}</span>
-      <span><span class="nm">${esc(p.name)}</span><br><span class="br">Mở bằng ${esc(bname(p.pkg))}</span></span>
+      <span class="nm">${esc(p.name)}</span><span class="br">${esc(bname(p.pkg))}</span>
       ${i === nx ? '<span class="tag">Lượt tới</span>' : ''}
     </a>`).join('');
-
-  document.getElementById('info').innerHTML = log.length
+  $('info').innerHTML = log.length
     ? `Lần cuối: <b>${esc(log[0].name)}</b> – ${esc(hhmm(log[0].t))}
-       <ol class="log">${log.slice(1,6).map(l => `<li>${esc(l.name)} – ${esc(hhmm(l.t))}</li>`).join('')}</ol>`
+       <ol class="log">${log.slice(1,4).map(l => `<li>${esc(l.name)} – ${esc(hhmm(l.t))}</li>`).join('')}</ol>`
     : 'Chưa ai dùng.';
+}
 
-  document.getElementById('cfg').innerHTML = people.map((p, i) => `
+function renderTicks() {
+  const was = [...document.querySelectorAll('#ticks input')].map(c => c.checked);
+  $('ticks').innerHTML = people.map((p, i) => `
+    <label class="tick"><input type="checkbox" id="t${i}" data-i="${i}"${was[i] ? ' checked' : ''}>
+      <i style="background:${esc(p.color)}"></i>${esc(p.name)}</label>`).join('');
+  updSend();
+}
+const picked = () => [...document.querySelectorAll('#ticks input:checked')].map(c => +c.dataset.i);
+function updSend() {
+  const n = picked().length, ok = $('msg').value.trim() && n;
+  $('send').disabled = !ok || !!chain;
+  $('send').textContent = chain ? 'Đang gửi dây chuyền…' : n ? `Gửi dây chuyền cho ${n} người` : 'Gửi dây chuyền';
+}
+
+function renderMsgs() {
+  if (!msgs.length) { $('msgs').innerHTML = '<p class="small" style="margin:0">Chưa có tin nào. Viết tin đầu tiên ở trên.</p>'; return; }
+  $('msgs').innerHTML = msgs.slice(0, 20).map(m => {
+    const miss = m.to.filter(i => !m.done.includes(i) && people[i]);
+    return `<div class="msg">
+      <div class="meta">${esc(hhmm(m.t))} · đã nhận ${m.done.length}/${m.to.length}</div>
+      <div class="tx">${esc(m.text)}</div>
+      <div class="chips">${m.to.filter(i => people[i]).map(i =>
+        `<span class="chip${m.done.includes(i) ? ' ok' : ''}">${m.done.includes(i) ? '✅' : '⬜'} ${esc(people[i].name)}</span>`).join('')}</div>
+      <div class="bar">
+        ${miss.length && !chain ? `<button class="plain" data-act="resume" data-id="${esc(m.id)}" type="button">Gửi tiếp ${miss.length} người còn thiếu</button>` : ''}
+        <button class="plain" data-act="reuse" data-id="${esc(m.id)}" type="button">Dùng lại nội dung</button>
+        <button class="plain" data-act="del" data-id="${esc(m.id)}" type="button">Xoá</button>
+      </div></div>`;
+  }).join('');
+}
+
+function renderCfg() {
+  $('cfg').innerHTML = people.map((p, i) => `
     <div class="row">
-      <input id="n${i}" value="${esc(p.name)}" aria-label="Tên người ${i+1}" maxlength="12">
+      <input type="text" id="n${i}" value="${esc(p.name)}" aria-label="Tên người ${i+1}" maxlength="16">
       <select id="b${i}" aria-label="Trình duyệt của ${esc(p.name)}">
         ${BROWSERS.map(b => `<option value="${b.id}"${b.id === p.pkg ? ' selected' : ''}>${b.name}</option>`).join('')}
       </select>
     </div>`).join('');
+  $('pre').value = pre;
 }
 
-document.getElementById('who').addEventListener('click', e => {
+function renderChain(countdown) {
+  const el = $('chain');
+  if (!chain) { el.hidden = true; el.innerHTML = ''; return; }
+  const m = msgById(chain.id);
+  if (!m) { chain = null; save(K.chain, null); el.hidden = true; return; }
+  el.hidden = false;
+  const left = chain.pending.length, nx = people[chain.pending[0]];
+  if (chain.cur != null) {
+    el.innerHTML = `<div class="t">Đang ở Muse của ${esc(people[chain.cur].name)}</div>
+      <div class="d">Tin đã chép sẵn. Nhấn giữ ô chat → Dán → Gửi, rồi bấm Quay lại.</div>
+      <div class="bar"><button class="plain" data-c="reopen" type="button">Mở lại</button>
+      <button class="plain" data-c="stop" type="button">Dừng</button></div>`;
+    return;
+  }
+  const done = lastDone != null ? `✅ Đã gửi cho ${esc(people[lastDone].name)}. ` : '';
+  el.innerHTML = `<div class="t">${done}Còn ${left} người</div>
+    <div class="d">${countdown ? `Tự mở Muse của ${esc(nx.name)} sau ${countdown} giây…` : `Tiếp theo: ${esc(nx.name)}`}</div>
+    <div class="bar">
+      <button class="main" data-c="next" type="button">Mở Muse của ${esc(nx.name)}</button>
+      ${lastDone != null ? `<button class="plain" data-c="redo" type="button">Chưa gửi được ${esc(people[lastDone].name)}</button>` : ''}
+      <button class="plain" data-c="stop" type="button">Dừng</button>
+    </div>`;
+}
+
+function renderAll() { renderWho(); renderTicks(); renderMsgs(); renderCfg(); renderChain(); }
+
+/* ---------- gửi dây chuyền ---------- */
+function stopTimer() { clearInterval(timer); timer = null; }
+
+async function step() {
+  stopTimer();
+  const m = chain && msgById(chain.id);
+  if (!m || !chain.pending.length) return finish();
+  const i = chain.pending[0];
+  chain.cur = i; save(K.chain, chain);
+  const ok = await copy(fullText(m));
+  addLog(i); renderWho();
+  renderChain();
+  toast(ok ? `Đã chép tin → mở Muse của ${people[i].name}` : 'Không chép được — hãy chép tay nội dung');
+  away = false;
+  openPerson(i);
+}
+
+function onReturn() {
+  if (!chain || chain.cur == null || !away) return;
+  away = false;
+  const m = msgById(chain.id), i = chain.cur;
+  if (m && !m.done.includes(i)) m.done.push(i);
+  chain.pending = chain.pending.filter(x => x !== i);
+  chain.cur = null; lastDone = i;
+  save(K.msgs, msgs); save(K.chain, chain);
+  renderMsgs();
+  if (!chain.pending.length) return finish();
+  if (App) {                       // trong APK: tự mở người kế tiếp sau 3 giây
+    let n = 3; renderChain(n);
+    timer = setInterval(() => { n--; if (n <= 0) step(); else renderChain(n); }, 1000);
+  } else renderChain();            // trên web: trình duyệt cần 1 cú bấm
+}
+
+function finish() {
+  stopTimer();
+  const m = chain && msgById(chain.id);
+  chain = null; lastDone = null; save(K.chain, null);
+  renderChain(); renderMsgs(); updSend();
+  if (m) toast(`Xong: đã gửi cho ${m.done.length}/${m.to.length} người`);
+}
+
+window.museAway = () => { if (chain && chain.cur != null) away = true; };
+window.museRefresh = () => {
+  log = load(K.log, []); if (!Array.isArray(log)) log = [];
+  renderWho(); onReturn();
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) window.museAway(); else if (!App) onReturn();
+});
+
+/* ---------- sự kiện ---------- */
+$('who').addEventListener('click', e => {
   const a = e.target.closest('a.btn'); if (!a) return;
-  log.unshift({name: people[+a.dataset.i].name, t: Date.now()});
-  log = log.slice(0, 30); save(K_LOG, log);
-  setTimeout(render, 300);
+  addLog(+a.dataset.i); setTimeout(renderWho, 300);
 });
 
-document.getElementById('cfg').addEventListener('change', e => {
-  const m = e.target.id.match(/^([nb])(\d)$/); if (!m) return;
-  const p = people[+m[2]];
-  if (m[1] === 'n') p.name = e.target.value.trim() || p.name; else p.pkg = e.target.value;
-  save(K_CFG, people); render();
+$('msg').addEventListener('input', () => { save(K.draft, $('msg').value); updSend(); });
+$('ticks').addEventListener('change', updSend);
+$('all').addEventListener('click', () => { document.querySelectorAll('#ticks input').forEach(c => c.checked = true); updSend(); });
+$('none').addEventListener('click', () => { document.querySelectorAll('#ticks input').forEach(c => c.checked = false); updSend(); });
+
+$('send').addEventListener('click', () => {
+  const text = $('msg').value.trim(), to = picked();
+  if (!text || !to.length || chain) return;
+  const m = {id: 'm' + Date.now(), t: Date.now(), pre: pre.trim(), text, to, done: []};
+  msgs.unshift(m); msgs = msgs.slice(0, 100); save(K.msgs, msgs);
+  $('msg').value = ''; save(K.draft, '');
+  document.querySelectorAll('#ticks input').forEach(c => c.checked = false);
+  chain = {id: m.id, pending: to.slice(), cur: null}; lastDone = null;
+  renderMsgs(); updSend(); step();
 });
 
-document.getElementById('reset').addEventListener('click', () => { people = structuredClone(DEFAULT); save(K_CFG, people); render(); });
-document.getElementById('clr').addEventListener('click', () => { log = []; save(K_LOG, log); render(); });
+$('chain').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !chain) return;
+  const c = b.dataset.c;
+  if (c === 'next') step();
+  else if (c === 'reopen') { away = false; step(); }
+  else if (c === 'stop') { stopTimer(); chain = null; lastDone = null; save(K.chain, null); renderChain(); renderMsgs(); updSend(); toast('Đã dừng. Gửi tiếp được ở “Tin đã gửi”.'); }
+  else if (c === 'redo' && lastDone != null) {
+    const m = msgById(chain.id); if (m) { m.done = m.done.filter(x => x !== lastDone); save(K.msgs, msgs); }
+    chain.pending.unshift(lastDone); lastDone = null; step();
+  }
+});
 
+let delArm = null;
+$('msgs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const m = msgById(b.dataset.id); if (!m) return;
+  if (b.dataset.act === 'resume' && !chain) {
+    chain = {id: m.id, pending: m.to.filter(i => !m.done.includes(i) && people[i]), cur: null}; lastDone = null;
+    renderMsgs(); updSend(); step();
+  } else if (b.dataset.act === 'reuse') {
+    $('msg').value = m.text; save(K.draft, m.text); updSend(); $('msg').focus(); scrollTo({top: $('msg').offsetTop - 80});
+  } else if (b.dataset.act === 'del') {
+    if (delArm !== m.id) { delArm = m.id; b.textContent = 'Bấm lần nữa để xoá'; setTimeout(() => { if (delArm === m.id) { delArm = null; renderMsgs(); } }, 3000); return; }
+    delArm = null; msgs = msgs.filter(x => x !== m); save(K.msgs, msgs); renderMsgs(); toast('Đã xoá tin');
+  }
+});
+
+$('cfg').addEventListener('change', e => {
+  const r = e.target.id.match(/^([nb])(\d+)$/); if (!r) return;
+  const p = people[+r[2]];
+  if (r[1] === 'n') p.name = e.target.value.trim() || p.name; else p.pkg = e.target.value;
+  save(K.cfg, people); renderWho(); renderTicks(); renderMsgs();
+});
+$('pre').addEventListener('change', () => { pre = $('pre').value.trim(); save(K.pre, pre); });
+$('reset').addEventListener('click', () => { people = DEFAULT.map(x => ({...x})); save(K.cfg, people); renderAll(); toast('Đã khôi phục tên & trình duyệt'); });
+$('clr').addEventListener('click', () => { log = []; save(K.log, log); renderWho(); });
+
+$('bak').addEventListener('click', async () => {
+  const data = JSON.stringify({app: 'muse', ver: APP_VER, people, pre, msgs});
+  toast(await copy(data) ? 'Đã chép bản sao lưu — dán cất vào Ghi chú' : 'Không chép được');
+});
+$('doimp').addEventListener('click', () => {
+  let d; try { d = JSON.parse($('imp').value); } catch { return toast('Bản sao lưu không đúng'); }
+  if (!d || d.app !== 'muse' || !Array.isArray(d.people) || !Array.isArray(d.msgs)) return toast('Bản sao lưu không đúng');
+  people = d.people; save(K.cfg, people); people = loadPeople(); save(K.cfg, people);
+  msgs = d.msgs; save(K.msgs, msgs);
+  if (typeof d.pre === 'string') { pre = d.pre; save(K.pre, pre); }
+  $('imp').value = ''; renderAll(); toast(`Đã khôi phục ${msgs.length} tin`);
+});
+
+/* ---------- khởi động ---------- */
 document.querySelectorAll('.ver').forEach(e => e.textContent = APP_VER);
-document.getElementById('news').innerHTML = CHANGELOG.map(l => `<li>${esc(l)}</li>`).join('');
-window.museRefresh = () => { log = load(K_LOG, []); if (!Array.isArray(log)) log = []; render(); };
-render();
+$('news').innerHTML = CHANGELOG.map(l => `<li>${esc(l)}</li>`).join('');
+$('msg').value = load(K.draft, '') || '';
+if (chain && chain.cur != null) chain.cur = null;   // mở lại app giữa chừng → hiện bảng "tiếp theo"
+renderAll();
 }
 </script>
 </body>
