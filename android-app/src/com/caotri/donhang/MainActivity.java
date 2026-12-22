@@ -18,11 +18,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(0xFF1B1C1F);
-        getWindow().setNavigationBarColor(0xFF1B1C1F);
+        getWindow().setStatusBarColor(0xFF0D47A1); // cùng màu đầu trang
+        getWindow().setNavigationBarColor(0xFF0D47A1);
 
         web = new WebView(this);
-        web.setBackgroundColor(0xFF121212);
+        web.setBackgroundColor(0xFFE6EDF4);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);

@@ -24,3 +24,7 @@ dist-ssr
 *.sw?
 android-app/build/
 !android-app/dist
+
+# Ảnh của các cửa hàng và APK có ảnh: chỉ dùng cá nhân, không đưa lên repo công khai
+order-app/img/
+android-app/out/

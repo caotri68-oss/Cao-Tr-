@@ -6,16 +6,22 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 ANDROID_JAR=/usr/lib/android-sdk/platforms/android-23/android.jar
-OUT=dist
+OUT=out # bị .gitignore: APK có ảnh của cửa hàng, không đưa lên repo công khai
 BUILD=build
 APK_NAME=TaoDonHangNhanh.apk
-VERSION_CODE=${VERSION_CODE:-1}
-VERSION_NAME=${VERSION_NAME:-1.0}
+# Số bản lấy từ APP_VER trong index.html để luôn trùng nhau
+VERSION_CODE=$(sed -n 's/.*APP_VER = \([0-9]*\).*/\1/p' ../order-app/index.html)
+VERSION_NAME=$VERSION_CODE
 
 rm -rf "$BUILD" && mkdir -p "$BUILD/classes" "$BUILD/assets/www" "$OUT"
 
 # 1) Nhúng trang web vào assets
-cp ../order-app/index.html ../order-app/catalog.js ../order-app/logic.js "$BUILD/assets/www/"
+cp ../order-app/{index.html,catalog.js,display.js,logic.js} "$BUILD/assets/www/"
+if [ -d ../order-app/img ]; then
+  cp -r ../order-app/img "$BUILD/assets/www/"
+else
+  echo "CẢNH BÁO: không có order-app/img, APK sẽ chỉ có ô màu (xem order-app/tools/make-images.py)"
+fi
 
 # 2) Biên dịch Java (bytecode Java 8 để dx đọc được) rồi chuyển sang dex
 javac --release 8 -Xlint:-options -cp "$ANDROID_JAR" -d "$BUILD/classes" src/com/caotri/donhang/*.java

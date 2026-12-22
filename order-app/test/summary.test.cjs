@@ -96,4 +96,9 @@ check('"Trừ loại" ra dòng Kromě druhů', L.buildSummary(CAT, x).text.inclu
 
 check('mục 1 có 3 loại, mục 2 có 3 loại, mục 3 có 8 loại, mục 4 có 3 loại',
   [1, 2, 3, 4].map(id => CAT.find(p => p.id === id).variants.length).join() === '3,3,8,3');
+vm.runInContext(fs.readFileSync(dir + 'display.js', 'utf8'), ctx);
+const D = ctx.window.DISPLAY;
+check('tên hiển thị và màu đủ cho mọi loại (84)', CAT.every(p => D[p.id] && D[p.id].labels.length === p.variants.length &&
+  D[p.id].colors.length === p.variants.length && ctx.window.GROUPS.some(g => g.id === D[p.id].group)) &&
+  CAT.reduce((n, p) => n + p.variants.length, 0) === 84);
 process.exit(failed ? 1 : 0);
