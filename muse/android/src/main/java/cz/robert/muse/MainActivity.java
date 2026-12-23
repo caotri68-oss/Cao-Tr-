@@ -10,13 +10,12 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
-import android.util.SparseArray;
-import android.util.SparseBooleanArray;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
-import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -30,6 +29,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.webkit.Profile;
 import androidx.webkit.ProfileStore;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
@@ -39,72 +39,76 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 
 /**
- * Muse v3.
- * - ui: index.html (Trang chủ / Sổ / Cài đặt), hồ sơ mặc định -> giữ nguyên dữ liệu v1/v2.
- * - 7 ngăn Meta AI: mỗi người một WebView với hồ sơ riêng ("muse0".."muse6") -> cookie/đăng nhập tách biệt.
- * - Điền tin: chạy assets/fill.js trong trang Meta AI, báo lại filled()/sent().
+ * HomeMind Family (v4).
+ * - ui: index.html (hồ sơ mặc định -> giữ nguyên dữ liệu cũ).
+ * - Mỗi thành viên 1 ngăn trò chuyện: WebView với hồ sơ riêng (tên hồ sơ = key do UI cấp, vd "muse0", "hm8k2f")
+ *   -> đăng nhập tách biệt, số thành viên không giới hạn.
+ * - fill.js chạy trong trang trợ lý AI: điền tin + báo đã gửi.
  */
 public class MainActivity extends Activity {
-    private static final String META = "https://www.meta.ai/";
-    private static final int MAX_ALIVE = 3;      // giữ tối đa 3 ngăn trong bộ nhớ, ngăn cũ hơn được giải phóng
+    private static final int MAX_ALIVE = 3;
     private static final int REQ_FILE = 7;
-    private static final int BG = Color.parseColor("#121a33");
-    private static final int BAR = Color.parseColor("#1c2548");
-    private static final int ACC = Color.parseColor("#ffb020");
+    private static final int BAR = Color.parseColor("#141a33");
+    private static final int ACC = Color.parseColor("#ffb547");
 
-    private FrameLayout root, holder;
-    private LinearLayout museBox;
+    private FrameLayout holder;
+    private LinearLayout chatBox;
     private WebView ui;
     private TextView barName, barStatus, barFill;
     private View barDot;
 
-    private final SparseArray<WebView> muse = new SparseArray<>();
-    private final SparseBooleanArray loaded = new SparseBooleanArray();
-    private final SparseBooleanArray filledOnce = new SparseBooleanArray();
-    private final SparseBooleanArray autoFill = new SparseBooleanArray();
-    private final ArrayList<Integer> lru = new ArrayList<>();
-    private final String[] pending = new String[16];
-    private int cur = -1;
+    private final HashMap<String, WebView> chats = new HashMap<>();
+    private final HashMap<String, String> urlOf = new HashMap<>();
+    private final HashMap<String, String> pending = new HashMap<>();
+    private final HashSet<String> loaded = new HashSet<>();
+    private final HashSet<String> filledOnce = new HashSet<>();
+    private final HashSet<String> autoFill = new HashSet<>();
+    private final ArrayList<String> lru = new ArrayList<>();
+    private String cur = null;
     private boolean multi;
     private String fillJs;
     private ValueCallback<Uri[]> fileCb;
+    private int uiBar = Color.parseColor("#0b1020");
+    private boolean uiLight = false;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
         multi = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE);
         fillJs = asset("fill.js");
 
-        root = new FrameLayout(this);
-        root.setBackgroundColor(BG);
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(uiBar);
 
         ui = new WebView(this);
-        ui.setBackgroundColor(BG);
+        ui.setBackgroundColor(uiBar);
         WebSettings s = ui.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(true);
         ui.addJavascriptInterface(new UiBridge(), "MuseApp");
         ui.setWebViewClient(new UiClient());
         root.addView(ui, new FrameLayout.LayoutParams(-1, -1));
 
-        museBox = new LinearLayout(this);
-        museBox.setOrientation(LinearLayout.VERTICAL);
-        museBox.setBackgroundColor(BG);
-        museBox.addView(buildBar(), new LinearLayout.LayoutParams(-1, dp(60)));
+        chatBox = new LinearLayout(this);
+        chatBox.setOrientation(LinearLayout.VERTICAL);
+        chatBox.setBackgroundColor(BAR);
+        chatBox.addView(buildBar(), new LinearLayout.LayoutParams(-1, dp(60)));
         holder = new FrameLayout(this);
-        museBox.addView(holder, new LinearLayout.LayoutParams(-1, 0, 1f));
-        museBox.setVisibility(View.GONE);
-        root.addView(museBox, new FrameLayout.LayoutParams(-1, -1));
+        chatBox.addView(holder, new LinearLayout.LayoutParams(-1, 0, 1f));
+        chatBox.setVisibility(View.GONE);
+        root.addView(chatBox, new FrameLayout.LayoutParams(-1, -1));
 
         setContentView(root);
+        applyBars(uiBar, uiLight);
         ui.loadUrl("file:///android_asset/index.html");
     }
 
-    /* ---------------- thanh trên của ngăn Muse ---------------- */
+    /* ---------------- thanh trên của ngăn trò chuyện ---------------- */
     private View buildBar() {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
@@ -117,9 +121,9 @@ public class MainActivity extends Activity {
         back.setTextColor(Color.WHITE);
         back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
         back.setGravity(Gravity.CENTER);
-        back.setContentDescription("Về trang chủ");
+        back.setContentDescription("Về HomeMind");
         back.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showHome(); }
+            @Override public void onClick(View v) { haptic(); showHome(); }
         });
         bar.addView(back, new LinearLayout.LayoutParams(dp(52), -1));
 
@@ -145,18 +149,19 @@ public class MainActivity extends Activity {
 
         barFill = new TextView(this);
         barFill.setText("Điền tin");
-        barFill.setTextColor(Color.parseColor("#1a1300"));
+        barFill.setTextColor(Color.parseColor("#2a1600"));
         barFill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         barFill.setTypeface(Typeface.DEFAULT_BOLD);
         barFill.setGravity(Gravity.CENTER);
         barFill.setPadding(dp(14), 0, dp(14), 0);
-        GradientDrawable fb = new GradientDrawable();
-        fb.setColor(ACC);
-        fb.setCornerRadius(dp(10));
+        GradientDrawable fb = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{ACC, Color.parseColor("#ff8a5c")});
+        fb.setCornerRadius(dp(12));
         barFill.setBackground(fb);
         barFill.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (cur >= 0 && pending[cur] != null) { copy(pending[cur]); inject(cur); }
+                haptic();
+                if (cur != null && pending.get(cur) != null) { copy(pending.get(cur)); inject(cur); }
             }
         });
         bar.addView(barFill, new LinearLayout.LayoutParams(-2, dp(44)));
@@ -170,65 +175,105 @@ public class MainActivity extends Activity {
         barDot.setBackground(d);
     }
 
+    @SuppressWarnings("deprecation")
+    private void applyBars(int color, boolean light) {
+        getWindow().setStatusBarColor(color);
+        getWindow().setNavigationBarColor(color);
+        if (Build.VERSION.SDK_INT >= 23) {
+            int f = getWindow().getDecorView().getSystemUiVisibility();
+            f = light ? (f | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR) : (f & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+            if (Build.VERSION.SDK_INT >= 26)
+                f = light ? (f | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR) : (f & ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+            getWindow().getDecorView().setSystemUiVisibility(f);
+        }
+    }
+
     /* ---------------- mở / đóng ngăn ---------------- */
-    private void showMuse(int i, String name, String color, String fill, boolean auto) {
-        if (i < 0 || i >= pending.length) return;
-        cur = i;
+    private void showChat(String key, String name, String color, String url, String fill, boolean auto) {
+        if (key == null || key.isEmpty() || url == null || !url.startsWith("http")) return;
+        cur = key;
         barName.setText(name);
         setDot(color);
-        pending[i] = (fill == null || fill.isEmpty()) ? null : fill;
-        filledOnce.put(i, false);
-        autoFill.put(i, auto);
-        barFill.setVisibility(pending[i] != null ? View.VISIBLE : View.GONE);
-        barStatus.setText(pending[i] == null ? "Meta AI của " + name
+        String f = (fill == null || fill.isEmpty()) ? null : fill;
+        if (f == null) pending.remove(key); else pending.put(key, f);
+        filledOnce.remove(key);
+        if (auto) autoFill.add(key); else autoFill.remove(key);
+        barFill.setVisibility(f != null ? View.VISIBLE : View.GONE);
+        barStatus.setText(f == null ? "Trợ lý AI của " + name
                 : auto ? "Đang mở và điền tin…" : "Có tin mới chưa gửi — bấm “Điền tin”");
 
-        WebView w = muse.get(i);
+        WebView w = chats.get(key);
         if (w == null) {
-            w = createMuse(i);
-            muse.put(i, w);
+            w = createChat(key);
+            chats.put(key, w);
             holder.addView(w, new FrameLayout.LayoutParams(-1, -1));
-            w.loadUrl(META);
         }
-        for (int k = 0; k < muse.size(); k++) muse.valueAt(k).setVisibility(muse.keyAt(k) == i ? View.VISIBLE : View.GONE);
-        lru.remove(Integer.valueOf(i));
-        lru.add(i);
+        if (!url.equals(urlOf.get(key))) {           // lần đầu hoặc đổi trợ lý AI
+            urlOf.put(key, url);
+            loaded.remove(key);
+            w.loadUrl(url);
+        }
+        for (String k : chats.keySet()) chats.get(k).setVisibility(k.equals(key) ? View.VISIBLE : View.GONE);
+        lru.remove(key);
+        lru.add(key);
         while (lru.size() > MAX_ALIVE) drop(lru.get(0));
 
-        museBox.setVisibility(View.VISIBLE);
+        chatBox.setVisibility(View.VISIBLE);
         ui.setVisibility(View.INVISIBLE);
-        if (pending[i] != null && auto) {
-            copy(pending[i]);                       // luôn chép sẵn để dán tay nếu tự điền không được
-            if (loaded.get(i)) inject(i);
+        applyBars(BAR, false);
+        if (f != null && auto) {
+            copy(f);                                  // luôn chép sẵn để dán tay nếu tự điền không được
+            if (loaded.contains(key)) inject(key);
         }
         w.requestFocus();
     }
 
-    private void drop(int i) {
-        lru.remove(Integer.valueOf(i));
-        WebView w = muse.get(i);
-        if (w == null || i == cur) return;
-        holder.removeView(w);
-        w.destroy();
-        muse.remove(i);
-        loaded.delete(i);
+    private void drop(String key) {
+        lru.remove(key);
+        if (key.equals(cur)) return;
+        WebView w = chats.remove(key);
+        if (w != null) { holder.removeView(w); w.destroy(); }
+        urlOf.remove(key);
+        loaded.remove(key);
     }
 
     private void showHome() {
-        museBox.setVisibility(View.GONE);
+        chatBox.setVisibility(View.GONE);
         ui.setVisibility(View.VISIBLE);
         ui.requestFocus();
-        js("window.museHome&&museHome(" + cur + ")");
+        applyBars(uiBar, uiLight);
+        js("window.hmHome&&hmHome(" + JSONObject.quote(cur == null ? "" : cur) + ")");
     }
 
-    private WebView createMuse(final int i) {
+    /** Xoá hẳn đăng nhập + dữ liệu của 1 ngăn (khi xoá thành viên). */
+    private boolean deleteChat(String key) {
+        WebView w = chats.remove(key);
+        if (w != null) { holder.removeView(w); w.destroy(); }
+        lru.remove(key);
+        urlOf.remove(key);
+        loaded.remove(key);
+        pending.remove(key);
+        if (key.equals(cur)) cur = null;
+        if (!multi) return true;
+        try {
+            Profile p = ProfileStore.getInstance().getProfile(key);
+            if (p == null) return true;
+            p.getCookieManager().removeAllCookies(null);
+            p.getWebStorage().deleteAllData();
+            try { ProfileStore.getInstance().deleteProfile(key); } catch (Exception ignored) { }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private WebView createChat(String key) {
         WebView w = new WebView(this);
         CookieManager cm = CookieManager.getInstance();
         if (multi) {
-            String p = "muse" + i;
-            ProfileStore.getInstance().getOrCreateProfile(p);
-            WebViewCompat.setProfile(w, p);
-            cm = ProfileStore.getInstance().getOrCreateProfile(p).getCookieManager();
+            Profile p = ProfileStore.getInstance().getOrCreateProfile(key);
+            WebViewCompat.setProfile(w, key);
+            cm = p.getCookieManager();
         }
         cm.setAcceptCookie(true);
         cm.setAcceptThirdPartyCookies(w, true);
@@ -242,19 +287,20 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
-        // Dùng User-Agent như Chrome thường (bỏ dấu "wv") để trang đăng nhập không coi là khung nhúng
+        // User-Agent như Chrome thường (bỏ dấu "wv") để trang đăng nhập không coi là khung nhúng
         s.setUserAgentString(s.getUserAgentString().replace("; wv", "").replaceAll("Version/\\d+\\.\\d+ ", ""));
-        w.addJavascriptInterface(new InnerBridge(i), "MuseInner");
-        w.setWebViewClient(new MuseClient(i));
-        w.setWebChromeClient(new MuseChrome());
+        w.addJavascriptInterface(new InnerBridge(key), "MuseInner");
+        w.setWebViewClient(new ChatClient(key));
+        w.setWebChromeClient(new ChatChrome());
         return w;
     }
 
-    private void inject(int i) {
-        WebView w = muse.get(i);
-        if (w == null || pending[i] == null || fillJs == null) return;
-        filledOnce.put(i, true);
-        w.evaluateJavascript(fillJs.replace("__TEXT__", JSONObject.quote(pending[i])), null);
+    private void inject(String key) {
+        WebView w = chats.get(key);
+        String t = pending.get(key);
+        if (w == null || t == null || fillJs == null) return;
+        filledOnce.add(key);
+        w.evaluateJavascript(fillJs.replace("__TEXT__", JSONObject.quote(t)), null);
     }
 
     /* ---------------- tiện ích ---------------- */
@@ -264,10 +310,14 @@ public class MainActivity extends Activity {
 
     private void js(String code) { if (ui != null) ui.evaluateJavascript(code, null); }
 
+    private void haptic() {
+        try { getWindow().getDecorView().performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); } catch (Exception ignored) { }
+    }
+
     private boolean copy(String text) {
         try {
             ClipboardManager cb = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            cb.setPrimaryClip(ClipData.newPlainText("Muse", text));
+            cb.setPrimaryClip(ClipData.newPlainText("HomeMind", text));
             return true;
         } catch (Exception e) {
             return false;
@@ -297,7 +347,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Chế độ dự phòng (máy không hỗ trợ nhiều hồ sơ): mở intent:// bằng trình duyệt riêng. */
+    /** Chế độ trình duyệt: intent://...;package=... mở bằng trình duyệt riêng của thành viên. */
     private boolean handleExternal(String url) {
         if (url.startsWith("file:")) return false;
         if (url.startsWith("intent:")) {
@@ -327,12 +377,19 @@ public class MainActivity extends Activity {
     /* ---------------- cầu nối ---------------- */
     private final class UiBridge {
         @JavascriptInterface public boolean multiProfile() { return multi; }
+        @JavascriptInterface public int api() { return 4; }
         @JavascriptInterface public boolean copy(String text) { return MainActivity.this.copy(text); }
         @JavascriptInterface public void open(final String url) {
             runOnUiThread(new Runnable() { @Override public void run() { handleExternal(url); } });
         }
-        @JavascriptInterface public void openMuse(final int i, final String name, final String color, final String fill, final boolean auto) {
-            runOnUiThread(new Runnable() { @Override public void run() { showMuse(i, name, color, fill, auto); } });
+        @JavascriptInterface public void openChat(final String key, final String name, final String color,
+                                                  final String url, final String fill, final boolean auto) {
+            runOnUiThread(new Runnable() { @Override public void run() { showChat(key, name, color, url, fill, auto); } });
+        }
+        @JavascriptInterface public boolean deleteChat(final String key) {
+            final boolean[] r = {true};
+            runOnUiThread(new Runnable() { @Override public void run() { r[0] = MainActivity.this.deleteChat(key); } });
+            return r[0];
         }
         @JavascriptInterface public void status(final String text) {
             runOnUiThread(new Runnable() { @Override public void run() { barStatus.setText(text); } });
@@ -340,34 +397,44 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void home() {
             runOnUiThread(new Runnable() { @Override public void run() { showHome(); } });
         }
+        @JavascriptInterface public void haptic() {
+            runOnUiThread(new Runnable() { @Override public void run() { MainActivity.this.haptic(); } });
+        }
+        @JavascriptInterface public void bars(final String color, final boolean light) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try { uiBar = Color.parseColor(color); } catch (Exception ignored) { }
+                uiLight = light;
+                if (chatBox.getVisibility() != View.VISIBLE) applyBars(uiBar, uiLight);
+            } });
+        }
         @JavascriptInterface public void toast(final String text) {
             runOnUiThread(new Runnable() { @Override public void run() {
                 Toast.makeText(MainActivity.this, text, Toast.LENGTH_SHORT).show(); } });
         }
     }
 
-    /** Gọi từ fill.js chạy trong trang Meta AI của người thứ i. */
+    /** Gọi từ fill.js chạy trong trang trợ lý AI của 1 thành viên. */
     private final class InnerBridge {
-        private final int i;
-        InnerBridge(int i) { this.i = i; }
+        private final String key;
+        InnerBridge(String key) { this.key = key; }
 
         @JavascriptInterface public void filled(final boolean ok) {
             runOnUiThread(new Runnable() { @Override public void run() {
-                if (i != cur || pending[i] == null) return;
-                barStatus.setText(ok ? "Tin đã điền sẵn — bấm nút Gửi của Meta AI"
-                        : "Chưa thấy ô chat (đăng nhập trước?) — tin đã chép: nhấn giữ ô chat → Dán");
+                if (!key.equals(cur) || pending.get(key) == null) return;
+                barStatus.setText(ok ? "Tin đã điền sẵn — bấm nút Gửi của trợ lý AI"
+                        : "Chưa thấy ô chat (cần đăng nhập?) — tin đã chép: nhấn giữ ô chat → Dán");
             } });
         }
 
         @JavascriptInterface public void sent() {
             runOnUiThread(new Runnable() { @Override public void run() {
-                if (pending[i] == null) return;
-                pending[i] = null;
-                if (i == cur) {
+                if (pending.remove(key) == null) return;
+                if (key.equals(cur)) {
                     barFill.setVisibility(View.GONE);
                     barStatus.setText("\u2705 Đã gửi");
+                    haptic();
                 }
-                js("window.museSent&&museSent(" + i + ")");
+                js("window.hmSent&&hmSent(" + JSONObject.quote(key) + ")");
             } });
         }
     }
@@ -378,24 +445,24 @@ public class MainActivity extends Activity {
         }
     }
 
-    private final class MuseClient extends WebViewClient {
-        private final int i;
-        MuseClient(int i) { this.i = i; }
+    private final class ChatClient extends WebViewClient {
+        private final String key;
+        ChatClient(String key) { this.key = key; }
 
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             String u = r.getUrl().toString();
-            if (u.startsWith("http://") || u.startsWith("https://")) return false;   // đăng nhập, Meta AI: ở lại trong ngăn
+            if (u.startsWith("http://") || u.startsWith("https://")) return false;   // đăng nhập, trợ lý AI: ở lại trong ngăn
             if (u.startsWith("mailto:") || u.startsWith("tel:")) view(u);
             return true;                                                               // fb://, intent://... bỏ qua
         }
 
         @Override public void onPageFinished(WebView v, String url) {
-            loaded.put(i, true);
-            if (i == cur && pending[i] != null && autoFill.get(i) && !filledOnce.get(i)) inject(i);
+            loaded.add(key);
+            if (key.equals(cur) && pending.get(key) != null && autoFill.contains(key) && !filledOnce.contains(key)) inject(key);
         }
     }
 
-    private final class MuseChrome extends WebChromeClient {
+    private final class ChatChrome extends WebChromeClient {
         @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
             if (fileCb != null) fileCb.onReceiveValue(null);
             fileCb = cb;
@@ -422,8 +489,8 @@ public class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (museBox.getVisibility() == View.VISIBLE) {
-            WebView w = muse.get(cur);
+        if (chatBox.getVisibility() == View.VISIBLE) {
+            WebView w = cur == null ? null : chats.get(cur);
             if (w != null && w.canGoBack()) w.goBack(); else showHome();
             return;
         }
@@ -446,17 +513,19 @@ public class MainActivity extends Activity {
         js("window.museAway&&museAway()");
         CookieManager.getInstance().flush();
         if (multi) {
-            for (int k = 0; k < 16; k++) {
-                if (ProfileStore.getInstance().getProfile("muse" + k) != null)
-                    ProfileStore.getInstance().getProfile("muse" + k).getCookieManager().flush();
-            }
+            try {
+                for (String name : ProfileStore.getInstance().getAllProfileNames()) {
+                    Profile p = ProfileStore.getInstance().getProfile(name);
+                    if (p != null) p.getCookieManager().flush();
+                }
+            } catch (Exception ignored) { }
         }
     }
 
     @Override
     protected void onDestroy() {
-        for (int k = 0; k < muse.size(); k++) muse.valueAt(k).destroy();
-        muse.clear();
+        for (WebView w : chats.values()) w.destroy();
+        chats.clear();
         if (ui != null) ui.destroy();
         super.onDestroy();
     }

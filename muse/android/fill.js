@@ -1,9 +1,16 @@
-/* Chạy bên trong trang Meta AI (ngăn của 1 người). Chỗ giữ chỗ ở dòng cuối được app thay bằng chuỗi JSON của tin.
+/* Chạy bên trong trang trợ lý AI (Meta AI, ChatGPT, Gemini, Claude, Copilot…) của 1 thành viên. Chỗ giữ chỗ ở dòng cuối được app thay bằng chuỗi JSON của tin.
    1) Tìm ô chat (chờ tối đa 20 giây: trang đang tải / chưa đăng nhập)
    2) Điền tin vào ô chat (không bấm Gửi)
    3) Theo dõi: ô chat có chữ rồi trống lại = người dùng đã bấm Gửi -> MuseInner.sent() */
 (function (T) {
-  var SEL = ['div[contenteditable="true"][role="textbox"]', 'textarea', 'div[contenteditable="true"]'];
+  var SEL = [
+    '#prompt-textarea[contenteditable="true"]',          // ChatGPT
+    'rich-textarea .ql-editor[contenteditable="true"]',  // Gemini
+    'div.ProseMirror[contenteditable="true"]',           // Claude và trình soạn ProseMirror
+    'div[contenteditable="true"][role="textbox"]',       // Meta AI (Lexical) và nhiều trang khác
+    'textarea',                                          // Copilot, trang dùng ô textarea thường
+    'div[contenteditable="true"]'
+  ];
   function box() {
     for (var s = 0; s < SEL.length; s++) {
       var all = document.querySelectorAll(SEL[s]);
