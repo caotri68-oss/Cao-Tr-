@@ -2,7 +2,7 @@
 KHÔNG phải app AI Studio ở thư mục gốc repo (App.tsx, components/...) — không đụng.
 Chỉ tiếng Việt. Bán đứt (app trả phí), không bản miễn phí, không giới hạn tính năng.
 
-## App làm gì (v4)
+## App làm gì (v5)
 - Thành viên không giới hạn, mỗi người 1 NGĂN trợ lý AI trong app (WebView hồ sơ riêng, tên hồ sơ = `prof`)
   → đăng nhập tách biệt. Trợ lý: Meta AI / ChatGPT / Gemini / Copilot / Claude / URL tự nhập.
   Hồ sơ cũ v3 "muse0".."muse6" được giữ (prof) → không mất đăng nhập. Người mới: prof "hm…".
@@ -10,7 +10,10 @@ Chỉ tiếng Việt. Bán đứt (app trả phí), không bản miễn phí, kh
 - Sổ gia đình → so với sync[pid] → gói Mới / Sửa / Quên → fill.js điền → người dùng bấm Gửi → sent().
   KHÔNG tự bấm Gửi, KHÔNG dùng Accessibility (đã chốt với Robert).
 - Trí tuệ trên máy: smartParse() đoán chủ đề / ngày hết hạn / người nhận từ câu gõ. score() = % đồng bộ.
-- Quỹ đạo 3D (orbit) bật/tắt ở Cài đặt (hm.fx3d); tắt → lưới 2D. Sáng/tối/theo máy.
+- 3D toàn app (v5), mức hm.fx3d = strong|mid|off (null = tự chọn theo máy, tự hạ khi < 30 khung hình/giây):
+  quỹ đạo (orbit) + nền sao (sky canvas) + độ nghiêng máy (tilt, chỉ strong); thẻ .t3d nổi theo ngón tay;
+  thành viên = thẻ lật (.flip, mặt sau có Mở/Sửa); chuyển màn .enter; sóng sáng orbit.celebrate() sau khi đồng bộ.
+  off → giao diện phẳng, Nhà thành lưới 2D. Sáng/tối/theo máy.
 - Dự phòng: không có MULTI_PROFILE hoặc chọn "Bằng trình duyệt" → intent:// tới trình duyệt riêng, quay lại hỏi "Đã gửi chưa?".
 
 ## File
