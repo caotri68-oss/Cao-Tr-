@@ -1,0 +1,30 @@
+plugins { id 'com.android.application' version '8.7.3' }
+
+android {
+    namespace 'cz.robert.muse'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'cz.robert.muse'
+        minSdk 24
+        targetSdk 34
+        versionCode 3
+        versionName '3'
+    }
+    buildTypes { release { minifyEnabled false } }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    sourceSets { main { assets.srcDirs = ["$buildDir/museAssets"] } }
+    lint { abortOnError false; checkReleaseBuilds false }
+}
+
+dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
+
+// index.html (mã nguồn duy nhất ở muse/) -> assets của APK
+tasks.register('copyMuseAssets', Copy) {
+    from('../index.html')
+    from('fill.js')
+    into("$buildDir/museAssets")
+}
+preBuild.dependsOn 'copyMuseAssets'

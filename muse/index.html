@@ -2,432 +2,593 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#121a33">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Muse – Ai dùng?</title>
+<title>Muse – Sổ gia đình</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23121a33'/%3E%3Ccircle cx='22' cy='26' r='7' fill='%233d8bff'/%3E%3Ccircle cx='42' cy='26' r='7' fill='%23ff8a3d'/%3E%3Ccircle cx='22' cy='44' r='7' fill='%2336c48a'/%3E%3Ccircle cx='42' cy='44' r='7' fill='%23b36bff'/%3E%3C/svg%3E">
 <style>
-:root{color-scheme:dark;--bg:#121a33;--card:#1c2548;--ink:#f3f5fb;--mute:#a9b1cc;--line:#2c3763;--ok:#36c48a;--acc:#ffb020}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
-main{max-width:560px;margin:0 auto;padding:16px 14px 40px}
-h1{font-size:32px;line-height:1.05;margin:6px 0 4px}
-h2{font-size:22px;line-height:1.15;margin:26px 0 4px}
-.sub{color:var(--mute);margin:0 0 14px;font-size:15px}
-.who{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.btn{display:flex;flex-direction:column;justify-content:center;min-height:78px;padding:10px 14px;border:0;border-radius:16px;
-  color:#fff;text-decoration:none;font:inherit;text-align:left;cursor:pointer;position:relative;box-shadow:0 5px 14px rgba(0,0,0,.25)}
-.btn:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.btn:active{transform:scale(.98)}
-.nm{font-size:21px;font-weight:700;line-height:1.15}
-.br{font-size:13px;opacity:.9}
-.tag{position:absolute;right:8px;top:6px;background:#fff;color:#121a33;font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px}
-.info{margin-top:12px;background:var(--card);border-radius:14px;padding:10px 14px;font-size:15px}
-ol.log{margin:4px 0 0;padding-left:20px;color:var(--mute);font-size:14px}
-.panel{background:var(--card);border-radius:16px;padding:14px}
-label.lb{display:block;font-size:14px;color:var(--mute);margin:0 0 4px}
-textarea,input[type=text],select{font:16px/1.45 system-ui,sans-serif;width:100%;border-radius:10px;border:1px solid var(--line);background:#0e1428;color:var(--ink);padding:10px 12px}
-textarea{min-height:120px;resize:vertical}
-input[type=text],select{min-height:44px}
-.ticks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:10px 0}
-.tick{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;border-radius:10px;background:#0e1428;border:1px solid var(--line);cursor:pointer;font-size:16px}
-.tick input{width:22px;height:22px;accent-color:var(--ok);flex:none}
-.tick i{width:12px;height:12px;border-radius:50%;flex:none}
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-button{font:inherit;cursor:pointer}
-.go{width:100%;min-height:56px;border:0;border-radius:14px;background:var(--acc);color:#1a1300;font-size:19px;font-weight:700;margin-top:6px}
-.go:disabled{opacity:.45;cursor:default}
-.plain{font-size:15px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink)}
-.small{color:var(--mute);font-size:13px;margin:8px 0}
-#chain{position:sticky;top:0;z-index:5;margin:-16px -14px 12px;padding:14px;background:#2b2205;border-bottom:3px solid var(--acc)}
-#chain[hidden]{display:none}
-#chain .t{font-size:17px;font-weight:700}
-#chain .d{font-size:15px;color:#f1e3bd;margin:2px 0 10px}
-#chain .bar button{flex:1 1 auto}
-#chain .main{background:var(--acc);color:#1a1300;border:0;font-weight:700;min-height:52px;border-radius:12px;padding:8px 14px}
-.msg{border-top:1px solid var(--line);padding:12px 0}
-.msg:first-child{border-top:0}
-.msg .tx{white-space:pre-wrap;overflow-wrap:anywhere;margin:2px 0 8px}
-.msg .meta{font-size:13px;color:var(--mute)}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
-.chip{font-size:13px;padding:3px 9px;border-radius:99px;background:#0e1428;border:1px solid var(--line)}
-.chip.ok{border-color:var(--ok);color:#bff0da}
-details{margin-top:12px;background:var(--card);border-radius:14px;padding:2px 14px}
-summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
-details ol{padding-left:20px;margin:4px 0 12px;font-size:15px}
-details li{margin:6px 0}
-.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px;align-items:center;margin:8px 0}
-.foot{text-align:center;color:var(--mute);font-size:13px;margin-top:18px}
-#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#fff;color:#121a33;padding:10px 16px;border-radius:12px;font-size:15px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:90vw}
+:root{color-scheme:dark;--bg:#121a33;--card:#1b2447;--card2:#232d57;--ink:#f3f5fb;--mute:#a9b1cc;--line:#2e3a6a;--ok:#36c48a;--warn:#ffb020;--bad:#ff6b6b;--nav:64px}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding-bottom:calc(var(--nav) + env(safe-area-inset-bottom))}
+main{max-width:620px;margin:0 auto;padding:12px 14px 24px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0 10px}
+h1{font-size:28px;line-height:1.05;margin:0;letter-spacing:-.3px}
+h2{font-size:17px;margin:22px 0 8px;color:var(--mute);font-weight:600}
+.sub{color:var(--mute);font-size:14px;margin:2px 0 0}
+button{font:inherit;cursor:pointer;color:inherit}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,.card:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.view[hidden]{display:none}
+
+/* thẻ tổng quan */
+.hero{border-radius:18px;padding:16px;background:var(--card);border:1px solid var(--line)}
+.hero.warn{background:linear-gradient(135deg,#3a2a05,#2a1f07);border-color:#6b4d0e}
+.hero.ok{background:linear-gradient(135deg,#0d3326,#0f2a22);border-color:#1d5c45}
+.hero .t{font-size:19px;font-weight:700;line-height:1.25}
+.hero .d{color:#d6dbec;font-size:14px;margin:4px 0 0}
+.big{width:100%;min-height:54px;border:0;border-radius:14px;background:var(--warn);color:#1a1300;font-size:18px;font-weight:700;margin-top:12px}
+.big:disabled{opacity:.45}
+.note{border-radius:14px;padding:12px 14px;margin-top:12px;font-size:14px;background:#2a1a1d;border:1px solid #6b2b33}
+.note.info{background:var(--card);border-color:var(--line)}
+.note button{margin-top:8px}
+
+/* lưới người */
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.card{position:relative;display:flex;gap:10px;align-items:center;padding:12px;border-radius:16px;background:var(--card);border:1px solid var(--line);text-align:left;min-height:76px;width:100%}
+.card:active{transform:scale(.985)}
+.av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:15px;color:#fff;flex:none}
+.card .nm{font-weight:700;font-size:17px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .st{font-size:13px;line-height:1.3}
+.card .st.ok{color:#9ff0cf}.card .st.warn{color:#ffd27a}
+.card .lt{font-size:12px;color:var(--mute)}
+.more{position:absolute;right:2px;top:2px;width:40px;height:40px;border:0;background:transparent;color:var(--mute);font-size:20px;border-radius:10px}
+
+/* sổ */
+.tools{display:flex;gap:8px;align-items:center}
+.tools input{flex:1}
+input[type=text],input[type=search],input[type=date],textarea,select{font:16px/1.4 system-ui,sans-serif;width:100%;border-radius:12px;border:1px solid var(--line);background:#0e1430;color:var(--ink);padding:10px 12px;min-height:46px}
+textarea{min-height:110px;resize:vertical}
+.add{border:0;border-radius:12px;background:var(--warn);color:#1a1300;font-weight:700;min-height:46px;padding:0 16px;white-space:nowrap}
+.topic{margin:18px 0 6px;font-size:14px;font-weight:700;color:var(--mute)}
+.fact{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+.fact .tx{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px}
+.fact .mt{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.fact.old{opacity:.55}
+.chip{font-size:12px;padding:2px 9px;border-radius:99px;background:#0e1430;border:1px solid var(--line);color:#cfd5ea}
+.chip.ok{border-color:#1d6b50;color:#9ff0cf}.chip.warn{border-color:#7a5b12;color:#ffd27a}
+.empty{color:var(--mute);text-align:center;padding:28px 10px;border:1px dashed var(--line);border-radius:14px}
+
+/* cài đặt */
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:8px;align-items:center;margin:8px 0}
+.lb{display:block;font-size:13px;color:var(--mute);margin:0 0 4px}
+.plain{min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid var(--line);background:transparent;font-size:15px}
+.bar{display:flex;flex-wrap:wrap;gap:8px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#0e1430;border-radius:12px;padding:4px}
+.seg button{border:0;background:transparent;min-height:42px;border-radius:9px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--card2);font-weight:700}
+.small{color:var(--mute);font-size:13px;margin:6px 0}
+ol.news{padding-left:20px;margin:6px 0;font-size:14px;color:var(--mute)}
+ol.news li{margin:4px 0}
+
+/* thanh điều hướng */
+nav{position:fixed;left:0;right:0;bottom:0;height:calc(var(--nav) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:#0e1430;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);z-index:10}
+nav button{border:0;background:transparent;color:var(--mute);font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative}
+nav button svg{width:24px;height:24px}
+nav button[aria-current=page]{color:#fff;font-weight:700}
+nav .badge{position:absolute;top:6px;left:calc(50% + 6px);background:var(--warn);color:#1a1300;font-size:11px;font-weight:800;border-radius:99px;padding:0 6px;line-height:17px}
+
+/* bảng trượt + thông báo */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.scrim[hidden]{display:none}
+.sheet{width:100%;max-width:620px;max-height:92vh;overflow:auto;background:var(--card);border-radius:20px 20px 0 0;padding:8px 16px calc(18px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.grab{width:40px;height:4px;border-radius:4px;background:var(--line);margin:4px auto 10px}
+.sheet h3{margin:0 0 10px;font-size:19px}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.pick button{min-height:40px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:#0e1430;font-size:14px}
+.pick button[aria-pressed=true]{background:#ffffff;color:#121a33;border-color:#fff;font-weight:700}
+.acts{display:flex;gap:8px;margin-top:14px}
+.acts .add{flex:1}
+.danger{color:#ffb3b3;border-color:#6b2b33}
+.menu button{display:block;width:100%;text-align:left;min-height:52px;border:0;border-bottom:1px solid var(--line);background:transparent;font-size:16px;padding:0 4px}
+.menu button:last-child{border-bottom:0}
+.menu small{display:block;color:var(--mute);font-size:13px;margin-top:-2px}
+#toast{position:fixed;left:50%;bottom:calc(var(--nav) + 16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#fff;color:#121a33;padding:10px 16px;border-radius:12px;font-size:15px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:90vw;z-index:30;text-align:center}
 #toast[hidden]{display:none}
-@media (prefers-reduced-motion:reduce){.btn:active{transform:none}}
+@media (prefers-reduced-motion:reduce){.card:active{transform:none}}
 </style>
 </head>
 <body>
 <main>
-  <div id="chain" hidden aria-live="polite"></div>
+  <!-- TRANG CHỦ -->
+  <section class="view" id="v-home">
+    <header>
+      <div><h1>Muse</h1><p class="sub" id="hsub">Sổ gia đình</p></div>
+    </header>
+    <div id="hero"></div>
+    <div id="notes"></div>
+    <h2>Cả nhà</h2>
+    <div class="grid" id="grid"></div>
+  </section>
 
-  <h1>Muse – Ai dùng?</h1>
-  <p class="sub">Bấm tên mình → mở Meta AI đã đăng nhập sẵn.</p>
-  <div class="who" id="who"></div>
-  <div class="info" id="info">Chưa ai dùng.</div>
-
-  <h2>Cập nhật thông tin gia đình</h2>
-  <p class="sub">Viết 1 lần → tích người nhận → gửi dây chuyền. Chỉ lưu trong máy này.</p>
-  <div class="panel">
-    <label class="lb" for="msg">Nội dung cần Muse ghi nhớ</label>
-    <textarea id="msg" placeholder="Ví dụ: Cả nhà về Việt Nam ngày 15.1.2027, bay từ Praha."></textarea>
-    <div class="ticks" id="ticks"></div>
-    <div class="bar">
-      <button class="plain" id="all" type="button">Chọn tất cả</button>
-      <button class="plain" id="none" type="button">Bỏ chọn</button>
+  <!-- SỔ GIA ĐÌNH -->
+  <section class="view" id="v-book" hidden>
+    <header>
+      <div><h1>Sổ gia đình</h1><p class="sub" id="bsub"></p></div>
+    </header>
+    <div class="tools">
+      <input type="search" id="q" placeholder="Tìm trong sổ…" aria-label="Tìm trong sổ">
+      <button class="add" id="addFact" type="button">＋ Thêm tin</button>
     </div>
-    <button class="go" id="send" type="button" disabled>Gửi dây chuyền</button>
-    <p class="small">Cách gửi: app chép sẵn tin và mở Muse từng người → bạn <b>nhấn giữ ô chat → Dán → Gửi</b> → bấm <b>Quay lại</b> → app tự mở người kế tiếp.</p>
-  </div>
+    <div id="book"></div>
+  </section>
 
-  <h2>Tin đã gửi</h2>
-  <div class="panel" id="msgs"></div>
+  <!-- CÀI ĐẶT -->
+  <section class="view" id="v-set" hidden>
+    <header><div><h1>Cài đặt</h1><p class="sub">Muse <span class="ver"></span></p></div></header>
 
-  <details>
-    <summary>Cài lần đầu (làm 1 lần cho mỗi người)</summary>
-    <ol>
-      <li>Bấm nút từng người. Nếu máy chưa có trình duyệt đó → tự mở Google Play → <b>Cài đặt</b>.</li>
-      <li>Trong trình duyệt vừa mở: đăng nhập Meta AI bằng tài khoản <b>của đúng người đó</b>, chọn ghi nhớ đăng nhập.</li>
-      <li>Mỗi trình duyệt = 1 người. Không đăng nhập tài khoản người khác vào đó.</li>
-    </ol>
-  </details>
-
-  <details>
-    <summary>Cài đặt</summary>
-    <div id="cfg"></div>
-    <p class="small">Mỗi người phải dùng một trình duyệt KHÁC nhau.</p>
-    <label class="lb" for="pre">Câu mở đầu mỗi tin</label>
-    <input type="text" id="pre">
-    <div class="bar" style="margin-top:10px">
-      <button class="plain" id="reset" type="button">Khôi phục tên & trình duyệt</button>
-      <button class="plain" id="clr" type="button">Xoá nhật ký mở app</button>
+    <h2>Cách mở Muse</h2>
+    <div class="panel">
+      <div class="seg" id="mode">
+        <button type="button" data-m="app">Trong app (7 ngăn)</button>
+        <button type="button" data-m="browser">Bằng trình duyệt</button>
+      </div>
+      <p class="small" id="modeNote"></p>
     </div>
-    <p class="small">Phiên bản <span class="ver"></span></p>
-  </details>
 
-  <details>
-    <summary>Sao lưu / khôi phục</summary>
-    <p class="small">Sao lưu = chép toàn bộ (tên, trình duyệt, tin đã gửi) để dán cất vào Ghi chú hoặc Google Keep.</p>
-    <button class="plain" id="bak" type="button">Chép bản sao lưu</button>
-    <label class="lb" for="imp" style="margin-top:10px">Dán bản sao lưu vào đây để khôi phục</label>
-    <textarea id="imp" style="min-height:80px"></textarea>
-    <button class="plain" id="doimp" type="button" style="margin:8px 0 12px">Khôi phục</button>
-  </details>
+    <h2>Tên từng người</h2>
+    <div class="panel" id="cfg"></div>
 
-  <details>
-    <summary>Có gì mới</summary>
-    <ol class="small" id="news"></ol>
-  </details>
+    <h2>Câu mở đầu mỗi lần cập nhật</h2>
+    <div class="panel">
+      <input type="text" id="pre" aria-label="Câu mở đầu">
+      <p class="small">Ngày cập nhật được tự thêm vào cuối câu.</p>
+    </div>
 
-  <p class="foot">Muse <span class="ver"></span></p>
+    <h2>Sao lưu</h2>
+    <div class="panel">
+      <p class="small" id="bakInfo"></p>
+      <div class="bar"><button class="plain" id="bak" type="button">Chép bản sao lưu</button></div>
+      <label class="lb" for="imp" style="margin-top:12px">Dán bản sao lưu để khôi phục</label>
+      <textarea id="imp" style="min-height:70px"></textarea>
+      <div class="bar" style="margin-top:8px"><button class="plain" id="doimp" type="button">Khôi phục</button></div>
+    </div>
+
+    <h2>Gỡ trình duyệt thừa</h2>
+    <div class="panel">
+      <p class="small" style="margin-top:0">Khi cả 7 ngăn trong app đã đăng nhập xong, bạn có thể gỡ: Firefox, Edge, Samsung Internet, Vivaldi, DuckDuckGo, Brave. Giữ lại Chrome.</p>
+      <p class="small">Cách gỡ: Cài đặt điện thoại → Ứng dụng → chọn trình duyệt → Gỡ cài đặt. Chỉ gỡ nếu bạn không dùng chế độ “Bằng trình duyệt”.</p>
+    </div>
+
+    <h2>Có gì mới</h2>
+    <div class="panel"><ol class="news" id="news"></ol></div>
+  </section>
 </main>
+
+<nav aria-label="Điều hướng">
+  <button type="button" data-v="home" aria-current="page">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Trang chủ<span class="badge" id="navBadge" hidden></span></button>
+  <button type="button" data-v="book">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>Sổ</button>
+  <button type="button" data-v="set">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Cài đặt</button>
+</nav>
+
+<div class="scrim" id="scrim" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 <div id="toast" hidden role="status"></div>
 
 <script>
 {
-const APP_VER = 'v2 · 20.12.26';
+const APP_VER = 'v3 · 23.12.26';
 const CHANGELOG = [
-  'v2 · 20.12.26 — Thêm Bà ngoại, Gia Linh 1, Gia Linh 2 (7 người). Thêm “Cập nhật thông tin gia đình”: viết 1 lần, tích người nhận, gửi dây chuyền; danh sách tin đã gửi ai ✅ ai ⬜; sao lưu / khôi phục.',
-  'v1 · 18.12.26 — Bản đầu: 4 nút Bố/Mẹ/Chị/Em, mỗi người 1 trình duyệt, nhật ký lần dùng, nhãn “Lượt tới”, bản APK.'
+  'v3 · 23.12.26 — Làm lại toàn bộ: 7 ngăn Meta AI ngay trong app (không cần cài trình duyệt), Sổ gia đình theo chủ đề, mỗi tin chọn ai được biết + ngày hết hạn, app tự soạn tin “Mới / Sửa / Quên”, tự điền vào ô chat và tự nhận biết đã gửi, Đồng bộ cả nhà, Kiểm tra trí nhớ, thanh điều hướng.',
+  'v2 · 20.12.26 — Thêm Bà ngoại, Gia Linh 1, Gia Linh 2. Gửi dây chuyền, sao lưu / khôi phục.',
+  'v1 · 18.12.26 — Bản đầu: 4 nút Bố/Mẹ/Chị/Em, mỗi người 1 trình duyệt.'
 ];
+const TOPICS = ['Lịch & chuyến đi', 'Sức khoẻ', 'Học hành', 'Liên lạc & địa chỉ', 'Giấy tờ & hạn', 'Khác'];
 const BROWSERS = [
-  {id:'com.android.chrome',            name:'Chrome'},
-  {id:'org.mozilla.firefox',           name:'Firefox'},
-  {id:'com.microsoft.emmx',            name:'Edge'},
-  {id:'com.sec.android.app.sbrowser',  name:'Samsung Internet'},
-  {id:'com.vivaldi.browser',           name:'Vivaldi'},
-  {id:'com.duckduckgo.mobile.android', name:'DuckDuckGo'},
-  {id:'com.brave.browser',             name:'Brave'},
-  {id:'com.opera.browser',             name:'Opera'}
+  {id:'com.android.chrome', name:'Chrome'}, {id:'org.mozilla.firefox', name:'Firefox'},
+  {id:'com.microsoft.emmx', name:'Edge'}, {id:'com.sec.android.app.sbrowser', name:'Samsung Internet'},
+  {id:'com.vivaldi.browser', name:'Vivaldi'}, {id:'com.duckduckgo.mobile.android', name:'DuckDuckGo'},
+  {id:'com.brave.browser', name:'Brave'}, {id:'com.opera.browser', name:'Opera'}
 ];
 const DEFAULT = [
-  {name:'Bố',        color:'#2f6fe0', pkg:'com.android.chrome'},
-  {name:'Mẹ',        color:'#e0651f', pkg:'org.mozilla.firefox'},
-  {name:'Chị',       color:'#1f9e6a', pkg:'com.microsoft.emmx'},
-  {name:'Em',        color:'#8a45d6', pkg:'com.sec.android.app.sbrowser'},
-  {name:'Bà ngoại',  color:'#c23d6a', pkg:'com.vivaldi.browser'},
-  {name:'Gia Linh 1',color:'#0d8a9e', pkg:'com.duckduckgo.mobile.android'},
-  {name:'Gia Linh 2',color:'#a8620a', pkg:'com.brave.browser'}
+  {name:'Bố', color:'#2f6fe0', pkg:'com.android.chrome'},
+  {name:'Mẹ', color:'#e0651f', pkg:'org.mozilla.firefox'},
+  {name:'Chị', color:'#1f9e6a', pkg:'com.microsoft.emmx'},
+  {name:'Em', color:'#8a45d6', pkg:'com.sec.android.app.sbrowser'},
+  {name:'Bà ngoại', color:'#c23d6a', pkg:'com.vivaldi.browser'},
+  {name:'Gia Linh 1', color:'#0d8a9e', pkg:'com.duckduckgo.mobile.android'},
+  {name:'Gia Linh 2', color:'#a8620a', pkg:'com.brave.browser'}
 ];
-const DEF_PRE = 'Hãy ghi nhớ thông tin gia đình sau:';
-const TARGET = 'www.meta.ai/';
-const K = {cfg:'muse.cfg.v1', log:'muse.log.v1', msgs:'muse.msgs.v1', chain:'muse.chain.v1', pre:'muse.pre.v1', draft:'muse.draft.v1'};
-const App = window.MuseApp || null;   // có khi chạy trong APK
+const OLD_PRE = 'Hãy ghi nhớ thông tin gia đình sau:';
+const DEF_PRE = 'Hãy ghi nhớ cập nhật thông tin gia đình tôi';
+const CHECK_Q = 'Bạn đang nhớ những thông tin gì về gia đình tôi? Hãy liệt kê ngắn gọn từng ý.';
+const K = {cfg:'muse.cfg.v1', log:'muse.log.v1', msgs:'muse.msgs.v1', pre:'muse.pre.v1',
+  facts:'muse.facts.v1', sync:'muse.sync.v1', pend:'muse.pending.v1', chain:'muse.chain.v1',
+  mode:'muse.mode.v1', bak:'muse.bak.v1', mig:'muse.mig.v3'};
+const App = window.MuseApp || null;
+const MULTI = !!(App && App.multiProfile && App.multiProfile());
 
 const $ = id => document.getElementById(id);
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const bname = id => (BROWSERS.find(b => b.id === id) || {name:id}).name;
-const hhmm = t => { const d = new Date(t); return d.toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit'}) + ' ' +
-  d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}); };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+const dmy = iso => iso ? iso.split('-').reverse().join('.') : '';
+const when = t => { const d = new Date(t); return `${pad(d.getDate())}.${pad(d.getMonth()+1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const initials = n => { const w = String(n).trim().split(/\s+/); const num = w.filter(x => /^\d+$/.test(x)).join('');
+  return (w.filter(x => !/^\d+$/.test(x)).slice(0, 2).map(x => x[0]).join('') + num).toUpperCase().slice(0, 3) || '?'; };
 
-/* ---------- dữ liệu ---------- */
+/* ================= dữ liệu ================= */
 function loadPeople() {
   let p = load(K.cfg, null);
-  if (!Array.isArray(p) || !p.length) p = [];
-  p = p.slice(0, DEFAULT.length).filter(x => x && x.name && x.pkg);
-  for (let i = p.length; i < DEFAULT.length; i++) p.push({...DEFAULT[i]});   // v1 có 4 người → thêm 3
-  p.forEach((x, i) => { if (!x.color) x.color = DEFAULT[i].color; });
+  p = (Array.isArray(p) ? p : []).slice(0, DEFAULT.length).filter(x => x && x.name);
+  for (let i = p.length; i < DEFAULT.length; i++) p.push({...DEFAULT[i]});
+  p.forEach((x, i) => { x.color = x.color || DEFAULT[i].color; x.pkg = x.pkg || DEFAULT[i].pkg; });
   return p;
 }
 let people = loadPeople(); save(K.cfg, people);
-let log   = load(K.log, []);   if (!Array.isArray(log)) log = [];
-let msgs  = load(K.msgs, []);  if (!Array.isArray(msgs)) msgs = [];
-let chain = load(K.chain, null);
-let pre   = load(K.pre, DEF_PRE);
-let away  = false, timer = null, lastDone = null;
+let log = load(K.log, []); if (!Array.isArray(log)) log = [];
+let facts = load(K.facts, []); if (!Array.isArray(facts)) facts = [];
+let sync = load(K.sync, {}); if (!sync || typeof sync !== 'object') sync = {};
+let pend = load(K.pend, {}); if (!pend || typeof pend !== 'object') pend = {};
+let pre = load(K.pre, DEF_PRE); if (pre === OLD_PRE) { pre = DEF_PRE; save(K.pre, pre); }
+let mode = load(K.mode, MULTI ? 'app' : 'browser'); if (!MULTI && App) mode = 'browser';
+let chain = null, chainTimer = null, away = false, askBack = null;
 
-const intentUrl = pkg =>
-  'intent://' + TARGET + '#Intent;scheme=https;package=' + pkg +
-  ';S.browser_fallback_url=' + encodeURIComponent('https://play.google.com/store/apps/details?id=' + pkg) + ';end';
-const fullText = m => (m.pre ? m.pre + '\n' : '') + m.text;
-const msgById = id => msgs.find(m => m.id === id);
-
-function toast(t) {
-  const el = $('toast'); el.textContent = t; el.hidden = false;
-  clearTimeout(toast.h); toast.h = setTimeout(() => el.hidden = true, 2600);
+/* chuyển tin của v2 sang Sổ (1 lần) */
+if (!load(K.mig, false)) {
+  const old = load(K.msgs, []);
+  if (Array.isArray(old)) old.slice().reverse().forEach(m => {
+    if (!m || !m.text) return;
+    const id = 'f' + (m.t || Date.now()) + Math.random().toString(36).slice(2, 6);
+    facts.push({id, topic:'Khác', text: m.text, to: (m.to || []).filter(i => i < people.length), exp:'', rev:1, upd: m.t || Date.now(), del:false});
+    (m.done || []).forEach(i => { (sync[i] = sync[i] || {})[id] = {rev:1, text:m.text}; });
+  });
+  save(K.facts, facts); save(K.sync, sync); save(K.mig, true);
 }
+
+const expired = f => !!f.exp && f.exp < today();
+const visible = (f, i) => !f.del && !expired(f) && f.to.includes(i);
+const snapOf = i => { const s = {}; facts.forEach(f => { if (visible(f, i)) s[f.id] = {rev: f.rev, text: f.text, topic: f.topic}; }); return s; };
+
+/** Danh sách thay đổi mà Muse của người i chưa biết */
+function diff(i) {
+  const had = sync[i] || {}, out = [];
+  facts.forEach(f => {
+    if (!visible(f, i)) return;
+    const h = had[f.id];
+    if (!h) out.push({k:'new', f});
+    else if (h.rev < f.rev) out.push({k:'edit', f, old: h.text});
+  });
+  Object.keys(had).forEach(id => {
+    const f = facts.find(x => x.id === id);
+    if (!f || !visible(f, i)) out.push({k:'forget', old: had[id].text});
+  });
+  return out;
+}
+const tag = f => `[${f.topic}] `;
+const expTxt = f => f.exp ? ` (đến hết ${dmy(f.exp)})` : '';
+function packet(i, full) {
+  const head = `${pre.trim() || DEF_PRE} (ngày ${dmy(today())}).`;
+  if (full) {
+    const list = facts.filter(f => visible(f, i));
+    if (!list.length) return '';
+    return `${head} Đây là TOÀN BỘ thông tin gia đình mới nhất, hãy dùng nó thay cho mọi thông tin gia đình trước đây: ` +
+      list.map((f, n) => `(${n+1}) ${tag(f)}${f.text}${expTxt(f)}`).join(' ');
+  }
+  const d = diff(i); if (!d.length) return '';
+  return `${head} ` + d.map((x, n) => `(${n+1}) ` + (
+    x.k === 'new'  ? `Mới: ${tag(x.f)}${x.f.text}${expTxt(x.f)}` :
+    x.k === 'edit' ? `Sửa: thông tin cũ “${x.old}” nay đổi thành: ${tag(x.f)}${x.f.text}${expTxt(x.f)}` :
+                     `Quên: thông tin “${x.old}” không còn đúng, hãy xoá khỏi trí nhớ.`)).join(' ');
+}
+const missing = i => diff(i).length;
+
+/* ================= mở Muse ================= */
+const intentUrl = pkg => 'intent://www.meta.ai/#Intent;scheme=https;package=' + pkg +
+  ';S.browser_fallback_url=' + encodeURIComponent('https://play.google.com/store/apps/details?id=' + pkg) + ';end';
 
 async function copy(text) {
   if (App) { try { if (App.copy(text)) return true; } catch {} }
   try { await navigator.clipboard.writeText(text); return true; } catch {}
-  try {
-    const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-    document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok;
-  } catch { return false; }
+  try { const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch { return false; }
+}
+function toast(t) { const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => el.hidden = true, 2800); }
+function addLog(i) { log.unshift({name: people[i].name, t: Date.now()}); log = log.slice(0, 50); save(K.log, log); }
+const lastOpen = i => { const l = log.find(x => x.name === people[i].name); return l ? l.t : 0; };
+
+/** kind: 'open' (chỉ mở) | 'sync' (tin còn thiếu) | 'full' (toàn bộ) | 'check' (kiểm tra trí nhớ) */
+async function openMuse(i, kind, auto) {
+  let text = '';
+  if (kind === 'sync' || kind === 'full') {
+    text = packet(i, kind === 'full');
+    if (text) { pend[i] = snapOf(i); save(K.pend, pend); }
+  } else if (kind === 'check') text = CHECK_Q;
+  else if (kind === 'open' && missing(i)) { text = packet(i, false); pend[i] = snapOf(i); save(K.pend, pend); }
+  addLog(i);
+  if (mode === 'app' && MULTI) {
+    App.openMuse(i, people[i].name, people[i].color, text, !!auto);
+  } else {
+    if (text) toast(await copy(text) ? 'Đã chép tin → dán vào Meta AI' : 'Không chép được, hãy chép tay');
+    if (text && kind !== 'check') askBack = i;   // quay lại app sẽ hỏi "đã gửi chưa?"
+    away = false;
+    const url = intentUrl(people[i].pkg);
+    if (App) App.open(url); else location.href = url;
+  }
+  renderHome();
 }
 
-function addLog(i) { log.unshift({name: people[i].name, t: Date.now()}); log = log.slice(0, 30); save(K.log, log); }
+/** Meta AI báo: tin đã gửi đi */
+function markSent(i) {
+  if (pend[i]) { sync[i] = pend[i]; delete pend[i]; save(K.sync, sync); save(K.pend, pend); }
+  renderAll();
+  if (chain && chain.cur === i) {
+    chain.queue = chain.queue.filter(x => x !== i); chain.cur = null;
+    const nx = chain.queue[0];
+    if (nx == null) {
+      const n = chain.total; chain = null;
+      if (App && MULTI) App.status(`✅ Đã gửi. Xong cả ${n} người!`);
+      setTimeout(() => { if (App && MULTI) App.home(); toast(`Đồng bộ xong ${n} người ✅`); }, 1600);
+    } else {
+      if (App && MULTI) App.status(`✅ Đã gửi · tự mở ${people[nx].name} sau 3 giây (bấm ← để dừng)`);
+      clearTimeout(chainTimer);
+      chainTimer = setTimeout(() => { if (chain) stepChain(); }, 3000);
+    }
+  }
+}
+window.museSent = i => markSent(i);
+window.museHome = () => {
+  if (chain) { chain = null; clearTimeout(chainTimer); toast('Đã dừng đồng bộ'); }
+  renderAll();
+};
 
-function openPerson(i) {
-  const url = intentUrl(people[i].pkg);
-  if (App) App.open(url); else location.href = url;
+function startChain() {
+  const q = people.map((_, i) => i).filter(i => missing(i));
+  if (!q.length) return toast('Cả nhà đã có thông tin mới nhất ✅');
+  chain = {queue: q, cur: null, total: q.length};
+  stepChain();
+}
+function stepChain() {
+  if (!chain || !chain.queue.length) { chain = null; return renderAll(); }
+  chain.cur = chain.queue[0];
+  openMuse(chain.cur, 'sync', true);
 }
 
-/* ---------- vẽ ---------- */
-function nextIndex() {
-  if (!log.length) return 0;
-  const last = people.findIndex(p => p.name === log[0].name);
-  return last < 0 ? 0 : (last + 1) % people.length;
+/* chế độ trình duyệt: quay lại app thì hỏi đã gửi chưa */
+window.museAway = () => { away = true; };
+window.museRefresh = () => {
+  if (away && askBack != null) { const i = askBack; askBack = null; away = false; confirmSent(i); }
+  else renderAll();
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden) window.museAway(); else if (!App) window.museRefresh(); });
+
+function confirmSent(i) {
+  openSheet(`<h3>Đã gửi tin cho ${esc(people[i].name)} chưa?</h3>
+    <p class="small">Bấm “Đã gửi” sau khi đã dán và bấm Gửi trong Meta AI.</p>
+    <div class="acts"><button class="add" data-a="yes" type="button">✅ Đã gửi</button>
+    <button class="plain" data-a="no" type="button">Chưa</button></div>`, a => {
+    if (a === 'yes') markSent(i);
+    else if (chain) { chain = null; toast('Đã dừng đồng bộ'); }
+    closeSheet();
+    if (a === 'yes' && chain && chain.queue.length) setTimeout(() => openSheet(`<h3>Tiếp theo: ${esc(people[chain.queue[0]].name)}</h3>
+      <div class="acts"><button class="add" data-a="go" type="button">Mở Muse của ${esc(people[chain.queue[0]].name)}</button>
+      <button class="plain" data-a="stop" type="button">Dừng</button></div>`, b => { closeSheet(); if (b === 'go') stepChain(); else { chain = null; renderAll(); } }), 200);
+  });
 }
 
-function renderWho() {
-  const nx = nextIndex();
-  $('who').innerHTML = people.map((p, i) => `
-    <a class="btn" href="${esc(intentUrl(p.pkg))}" data-i="${i}" style="background:${esc(p.color)}">
-      <span class="nm">${esc(p.name)}</span><span class="br">${esc(bname(p.pkg))}</span>
-      ${i === nx ? '<span class="tag">Lượt tới</span>' : ''}
-    </a>`).join('');
-  $('info').innerHTML = log.length
-    ? `Lần cuối: <b>${esc(log[0].name)}</b> – ${esc(hhmm(log[0].t))}
-       <ol class="log">${log.slice(1,4).map(l => `<li>${esc(l.name)} – ${esc(hhmm(l.t))}</li>`).join('')}</ol>`
-    : 'Chưa ai dùng.';
+/* ================= vẽ ================= */
+let view = 'home';
+function go(v) {
+  view = v;
+  document.querySelectorAll('.view').forEach(s => s.hidden = s.id !== 'v-' + v);
+  document.querySelectorAll('nav button').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  renderAll(); scrollTo(0, 0);
 }
 
-function renderTicks() {
-  const was = [...document.querySelectorAll('#ticks input')].map(c => c.checked);
-  $('ticks').innerHTML = people.map((p, i) => `
-    <label class="tick"><input type="checkbox" id="t${i}" data-i="${i}"${was[i] ? ' checked' : ''}>
-      <i style="background:${esc(p.color)}"></i>${esc(p.name)}</label>`).join('');
-  updSend();
-}
-const picked = () => [...document.querySelectorAll('#ticks input:checked')].map(c => +c.dataset.i);
-function updSend() {
-  const n = picked().length, ok = $('msg').value.trim() && n;
-  $('send').disabled = !ok || !!chain;
-  $('send').textContent = chain ? 'Đang gửi dây chuyền…' : n ? `Gửi dây chuyền cho ${n} người` : 'Gửi dây chuyền';
+function renderHome() {
+  const miss = people.map((_, i) => missing(i));
+  const nPeople = miss.filter(Boolean).length;
+  const live = facts.filter(f => !f.del && !expired(f));
+  $('hsub').textContent = `${live.length} tin trong sổ · ${people.length} người`;
+  if (!facts.filter(f => !f.del).length) {
+    $('hero').innerHTML = `<div class="hero"><div class="t">Bắt đầu với Sổ gia đình</div>
+      <p class="d">Ghi các thông tin cả nhà cần nhớ (lịch về Việt Nam, lịch khám, giờ học…). App sẽ tự lo việc gửi cho đúng người.</p>
+      <button class="big" type="button" data-h="add">＋ Thêm tin đầu tiên</button></div>`;
+  } else if (nPeople) {
+    $('hero').innerHTML = `<div class="hero warn"><div class="t">🟠 ${nPeople} người chưa có thông tin mới nhất</div>
+      <p class="d">${people.filter((_, i) => miss[i]).map(p => esc(p.name)).join(', ')}</p>
+      <button class="big" type="button" data-h="sync">Đồng bộ ${nPeople} người</button></div>`;
+  } else {
+    const last = live.slice().sort((a, b) => b.upd - a.upd)[0];
+    $('hero').innerHTML = `<div class="hero ok"><div class="t">✅ Cả nhà đã có thông tin mới nhất</div>
+      ${last ? `<p class="d">Mới nhất: ${esc(last.text.slice(0, 90))}${last.text.length > 90 ? '…' : ''}</p>` : ''}</div>`;
+  }
+  let notes = '';
+  if (App && !MULTI) notes += `<div class="note"><b>Máy chưa hỗ trợ 7 ngăn trong app.</b> Hãy cập nhật “Android System WebView” trên Google Play rồi mở lại app. Tạm thời app mở Muse bằng trình duyệt.</div>`;
+  const bak = load(K.bak, 0);
+  if (facts.length && Date.now() - bak > 7 * 864e5)
+    notes += `<div class="note info">💾 ${bak ? 'Đã hơn 7 ngày chưa sao lưu sổ.' : 'Sổ chưa được sao lưu lần nào.'}<br><button class="plain" type="button" data-h="bak">Sao lưu ngay</button></div>`;
+  $('notes').innerHTML = notes;
+  $('grid').innerHTML = people.map((p, i) => {
+    const m = miss[i], lo = lastOpen(i);
+    return `<div style="position:relative"><button class="card" type="button" data-i="${i}" aria-label="Mở Muse của ${esc(p.name)}">
+      <span class="av" style="background:${esc(p.color)}">${esc(initials(p.name))}</span>
+      <span style="min-width:0"><span class="nm" style="display:block">${esc(p.name)}</span>
+      <span class="st ${m ? 'warn' : 'ok'}" style="display:block">${m ? `🟠 Thiếu ${m} tin` : '✅ Đủ tin'}</span>
+      <span class="lt" style="display:block">${lo ? 'Mở ' + when(lo) : 'Chưa mở'}</span></span></button>
+      <button class="more" type="button" data-more="${i}" aria-label="Thêm lựa chọn cho ${esc(p.name)}">⋯</button></div>`;
+  }).join('');
+  const b = $('navBadge'); b.hidden = !nPeople; b.textContent = nPeople;
 }
 
-function renderMsgs() {
-  if (!msgs.length) { $('msgs').innerHTML = '<p class="small" style="margin:0">Chưa có tin nào. Viết tin đầu tiên ở trên.</p>'; return; }
-  $('msgs').innerHTML = msgs.slice(0, 20).map(m => {
-    const miss = m.to.filter(i => !m.done.includes(i) && people[i]);
-    return `<div class="msg">
-      <div class="meta">${esc(hhmm(m.t))} · đã nhận ${m.done.length}/${m.to.length}</div>
-      <div class="tx">${esc(m.text)}</div>
-      <div class="chips">${m.to.filter(i => people[i]).map(i =>
-        `<span class="chip${m.done.includes(i) ? ' ok' : ''}">${m.done.includes(i) ? '✅' : '⬜'} ${esc(people[i].name)}</span>`).join('')}</div>
-      <div class="bar">
-        ${miss.length && !chain ? `<button class="plain" data-act="resume" data-id="${esc(m.id)}" type="button">Gửi tiếp ${miss.length} người còn thiếu</button>` : ''}
-        <button class="plain" data-act="reuse" data-id="${esc(m.id)}" type="button">Dùng lại nội dung</button>
-        <button class="plain" data-act="del" data-id="${esc(m.id)}" type="button">Xoá</button>
-      </div></div>`;
+function renderBook() {
+  const q = $('q').value.trim().toLowerCase();
+  const list = facts.filter(f => !f.del && (!q || f.text.toLowerCase().includes(q) || f.topic.toLowerCase().includes(q)));
+  const live = facts.filter(f => !f.del);
+  $('bsub').textContent = `${live.length} tin · ${live.filter(expired).length} đã hết hạn`;
+  if (!list.length) { $('book').innerHTML = `<div class="empty" style="margin-top:14px">${q ? 'Không tìm thấy tin nào.' : 'Sổ đang trống. Bấm “＋ Thêm tin”.'}</div>`; return; }
+  $('book').innerHTML = TOPICS.map(t => {
+    const fs = list.filter(f => f.topic === t).sort((a, b) => expired(a) - expired(b) || b.upd - a.upd);
+    if (!fs.length) return '';
+    return `<div class="topic">${esc(t)} · ${fs.length}</div>` + fs.map(f => {
+      const got = f.to.filter(i => people[i] && sync[i] && sync[i][f.id] && sync[i][f.id].rev >= f.rev).length;
+      const who = f.to.length === people.length ? 'Cả nhà' : f.to.filter(i => people[i]).map(i => people[i].name).join(', ');
+      return `<button class="fact${expired(f) ? ' old' : ''}" type="button" data-f="${esc(f.id)}">
+        <div class="tx">${esc(f.text)}</div>
+        <div class="mt"><span class="chip">👥 ${esc(who || 'Chưa chọn ai')}</span>
+        ${f.exp ? `<span class="chip ${expired(f) ? '' : 'warn'}">${expired(f) ? 'Đã hết hạn ' : '⏳ đến '}${esc(dmy(f.exp))}</span>` : ''}
+        ${expired(f) ? '' : `<span class="chip ${got === f.to.length ? 'ok' : 'warn'}">${got === f.to.length ? '✅' : '🟠'} đã đến ${got}/${f.to.length}</span>`}
+        <span class="chip">sửa ${esc(when(f.upd))}</span></div></button>`;
+    }).join('');
   }).join('');
 }
 
-function renderCfg() {
-  $('cfg').innerHTML = people.map((p, i) => `
-    <div class="row">
-      <input type="text" id="n${i}" value="${esc(p.name)}" aria-label="Tên người ${i+1}" maxlength="16">
-      <select id="b${i}" aria-label="Trình duyệt của ${esc(p.name)}">
-        ${BROWSERS.map(b => `<option value="${b.id}"${b.id === p.pkg ? ' selected' : ''}>${b.name}</option>`).join('')}
-      </select>
-    </div>`).join('');
+function renderSet() {
+  document.querySelectorAll('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === mode));
+  $('mode').querySelector('[data-m=app]').disabled = !MULTI;
+  $('modeNote').textContent = mode === 'app'
+    ? 'Mỗi người 1 ngăn riêng trong app, đăng nhập 1 lần là nhớ. Không cần cài trình duyệt.'
+    : MULTI ? 'Mỗi người phải có 1 trình duyệt riêng (chọn bên dưới). Chỉ dùng khi đăng nhập trong app bị lỗi.'
+            : 'Máy hoặc trình duyệt này không hỗ trợ ngăn riêng, nên mở bằng trình duyệt.';
+  $('cfg').innerHTML = people.map((p, i) => `<div class="row">
+      <input type="text" id="n${i}" value="${esc(p.name)}" maxlength="16" aria-label="Tên người ${i+1}">
+      ${mode === 'browser' ? `<select id="b${i}" aria-label="Trình duyệt của ${esc(p.name)}">${BROWSERS.map(b =>
+        `<option value="${b.id}"${b.id === p.pkg ? ' selected' : ''}>${b.name}</option>`).join('')}</select>`
+      : `<span class="small">Ngăn ${i+1}</span>`}</div>`).join('');
   $('pre').value = pre;
+  const bak = load(K.bak, 0);
+  $('bakInfo').textContent = bak ? `Lần sao lưu gần nhất: ${when(bak)}` : 'Chưa sao lưu lần nào.';
 }
 
-function renderChain(countdown) {
-  const el = $('chain');
-  if (!chain) { el.hidden = true; el.innerHTML = ''; return; }
-  const m = msgById(chain.id);
-  if (!m) { chain = null; save(K.chain, null); el.hidden = true; return; }
-  el.hidden = false;
-  const left = chain.pending.length, nx = people[chain.pending[0]];
-  if (chain.cur != null) {
-    el.innerHTML = `<div class="t">Đang ở Muse của ${esc(people[chain.cur].name)}</div>
-      <div class="d">Tin đã chép sẵn. Nhấn giữ ô chat → Dán → Gửi, rồi bấm Quay lại.</div>
-      <div class="bar"><button class="plain" data-c="reopen" type="button">Mở lại</button>
-      <button class="plain" data-c="stop" type="button">Dừng</button></div>`;
-    return;
-  }
-  const done = lastDone != null ? `✅ Đã gửi cho ${esc(people[lastDone].name)}. ` : '';
-  el.innerHTML = `<div class="t">${done}Còn ${left} người</div>
-    <div class="d">${countdown ? `Tự mở Muse của ${esc(nx.name)} sau ${countdown} giây…` : `Tiếp theo: ${esc(nx.name)}`}</div>
-    <div class="bar">
-      <button class="main" data-c="next" type="button">Mở Muse của ${esc(nx.name)}</button>
-      ${lastDone != null ? `<button class="plain" data-c="redo" type="button">Chưa gửi được ${esc(people[lastDone].name)}</button>` : ''}
-      <button class="plain" data-c="stop" type="button">Dừng</button>
-    </div>`;
+function renderAll() {
+  renderHome();
+  if (view === 'book') renderBook();
+  if (view === 'set') renderSet();
 }
 
-function renderAll() { renderWho(); renderTicks(); renderMsgs(); renderCfg(); renderChain(); }
-
-/* ---------- gửi dây chuyền ---------- */
-function stopTimer() { clearInterval(timer); timer = null; }
-
-async function step() {
-  stopTimer();
-  const m = chain && msgById(chain.id);
-  if (!m || !chain.pending.length) return finish();
-  const i = chain.pending[0];
-  chain.cur = i; save(K.chain, chain);
-  const ok = await copy(fullText(m));
-  addLog(i); renderWho();
-  renderChain();
-  toast(ok ? `Đã chép tin → mở Muse của ${people[i].name}` : 'Không chép được — hãy chép tay nội dung');
-  away = false;
-  openPerson(i);
-}
-
-function onReturn() {
-  if (!chain || chain.cur == null || !away) return;
-  away = false;
-  const m = msgById(chain.id), i = chain.cur;
-  if (m && !m.done.includes(i)) m.done.push(i);
-  chain.pending = chain.pending.filter(x => x !== i);
-  chain.cur = null; lastDone = i;
-  save(K.msgs, msgs); save(K.chain, chain);
-  renderMsgs();
-  if (!chain.pending.length) return finish();
-  if (App) {                       // trong APK: tự mở người kế tiếp sau 3 giây
-    let n = 3; renderChain(n);
-    timer = setInterval(() => { n--; if (n <= 0) step(); else renderChain(n); }, 1000);
-  } else renderChain();            // trên web: trình duyệt cần 1 cú bấm
-}
-
-function finish() {
-  stopTimer();
-  const m = chain && msgById(chain.id);
-  chain = null; lastDone = null; save(K.chain, null);
-  renderChain(); renderMsgs(); updSend();
-  if (m) toast(`Xong: đã gửi cho ${m.done.length}/${m.to.length} người`);
-}
-
-window.museAway = () => { if (chain && chain.cur != null) away = true; };
-window.museRefresh = () => {
-  log = load(K.log, []); if (!Array.isArray(log)) log = [];
-  renderWho(); onReturn();
+/* ================= bảng trượt ================= */
+let sheetCb = null;
+function openSheet(html, cb) { $('sheet').innerHTML = '<div class="grab"></div>' + html; sheetCb = cb; $('scrim').hidden = false; }
+function closeSheet() { $('scrim').hidden = true; $('sheet').innerHTML = ''; sheetCb = null; }
+$('scrim').addEventListener('click', e => { if (e.target === $('scrim')) return closeSheet();
+  const b = e.target.closest('[data-a]'); if (b && sheetCb) sheetCb(b.dataset.a, b); });
+window.museBackKey = () => {
+  if (!$('scrim').hidden) { closeSheet(); return true; }
+  if (view !== 'home') { go('home'); return true; }
+  return false;
 };
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) window.museAway(); else if (!App) onReturn();
+
+function personMenu(i) {
+  const p = people[i], m = missing(i);
+  openSheet(`<h3>${esc(p.name)}</h3><div class="menu">
+    <button type="button" data-a="open">Mở Muse<small>Chỉ mở, không điền gì</small></button>
+    <button type="button" data-a="sync"${m ? '' : ' disabled'}>Gửi ${m} tin còn thiếu<small>${m ? 'Mới / sửa / quên — tự điền vào ô chat' : 'Đã đủ tin'}</small></button>
+    <button type="button" data-a="full">Gửi toàn bộ hồ sơ<small>Khi Muse quên hết hoặc tài khoản mới</small></button>
+    <button type="button" data-a="check">Kiểm tra trí nhớ<small>Hỏi Muse đang nhớ gì về gia đình</small></button>
+    <button type="button" data-a="mark">Đánh dấu đã đủ tin<small>Nếu bạn đã gửi bằng cách khác</small></button></div>`, a => {
+    closeSheet();
+    if (a === 'mark') { sync[i] = snapOf(i); save(K.sync, sync); renderAll(); return toast(`${p.name}: đã đánh dấu đủ tin`); }
+    openMuse(i, a === 'open' ? 'plain' : a, a !== 'open');
+  });
+}
+
+function factSheet(f) {
+  const isNew = !f;
+  f = f || {topic: TOPICS[0], text: '', to: people.map((_, i) => i), exp: ''};
+  let to = f.to.slice(), topic = f.topic;
+  const draw = () => openSheet(`<h3>${isNew ? 'Thêm tin' : 'Sửa tin'}</h3>
+    <label class="lb">Chủ đề</label>
+    <div class="pick" id="pt">${TOPICS.map(t => `<button type="button" data-a="t" data-t="${esc(t)}" aria-pressed="${t === topic}">${esc(t)}</button>`).join('')}</div>
+    <label class="lb" for="ft">Nội dung</label>
+    <textarea id="ft" placeholder="Ví dụ: Cả nhà bay về Hà Nội ngày 15.1.2027, chuyến QR 290, về lại Praha 10.2.">${esc(f.text)}</textarea>
+    <label class="lb" style="margin-top:12px">Ai cần biết?</label>
+    <div class="pick" id="pp"><button type="button" data-a="all" aria-pressed="${to.length === people.length}">Cả nhà</button>
+      ${people.map((p, i) => `<button type="button" data-a="p" data-i="${i}" aria-pressed="${to.includes(i)}">${esc(p.name)}</button>`).join('')}</div>
+    <label class="lb" for="fe">Hết hạn ngày (không bắt buộc)</label>
+    <input type="date" id="fe" value="${esc(f.exp)}">
+    <p class="small">Sau ngày này, app tự nhắc Muse quên tin này.</p>
+    <div class="acts"><button class="add" type="button" data-a="save">Lưu</button>
+    ${isNew ? '' : '<button class="plain danger" type="button" data-a="del">Xoá</button>'}
+    <button class="plain" type="button" data-a="cancel">Huỷ</button></div>`, (a, b) => {
+      const keep = () => ({text: $('ft').value, exp: $('fe').value});
+      if (a === 't' || a === 'p' || a === 'all') {
+        const k = keep();
+        if (a === 't') topic = b.dataset.t;
+        if (a === 'p') { const i = +b.dataset.i; to = to.includes(i) ? to.filter(x => x !== i) : to.concat(i).sort(); }
+        if (a === 'all') to = to.length === people.length ? [] : people.map((_, i) => i);
+        f = {...f, ...k}; draw(); return;
+      }
+      if (a === 'cancel') return closeSheet();
+      if (a === 'del') {
+        if (b.dataset.armed) { const x = facts.find(y => y.id === f.id); if (x) { x.del = true; x.upd = Date.now(); }
+          save(K.facts, facts); closeSheet(); renderAll(); return toast('Đã xoá. Lần đồng bộ sau Muse sẽ được nhắc quên tin này.'); }
+        b.dataset.armed = 1; b.textContent = 'Bấm lần nữa để xoá'; return;
+      }
+      if (a === 'save') {
+        const text = $('ft').value.trim(), exp = $('fe').value;
+        if (!text) return toast('Hãy viết nội dung');
+        if (!to.length) return toast('Hãy chọn ít nhất 1 người');
+        if (isNew) facts.push({id: 'f' + Date.now() + Math.random().toString(36).slice(2, 6), topic, text, to, exp, rev: 1, upd: Date.now(), del: false});
+        else {
+          const x = facts.find(y => y.id === f.id);
+          if (x) { if (x.text !== text || x.exp !== exp || x.topic !== topic) x.rev++; Object.assign(x, {topic, text, to, exp, upd: Date.now()}); }
+        }
+        save(K.facts, facts); closeSheet(); renderAll();
+        const n = people.filter((_, i) => missing(i)).length;
+        toast(n ? `Đã lưu · ${n} người cần đồng bộ` : 'Đã lưu');
+      }
+    });
+  draw();
+}
+
+/* ================= sự kiện ================= */
+document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.v); });
+$('v-home').addEventListener('click', e => {
+  const h = e.target.closest('[data-h]');
+  if (h) { if (h.dataset.h === 'sync') startChain(); else if (h.dataset.h === 'add') factSheet(); else go('set'); return; }
+  const m = e.target.closest('[data-more]'); if (m) return personMenu(+m.dataset.more);
+  const c = e.target.closest('.card'); if (c) openMuse(+c.dataset.i, 'open', false);
 });
+$('addFact').addEventListener('click', () => factSheet());
+$('q').addEventListener('input', renderBook);
+$('book').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) factSheet(facts.find(f => f.id === b.dataset.f)); });
 
-/* ---------- sự kiện ---------- */
-$('who').addEventListener('click', e => {
-  const a = e.target.closest('a.btn'); if (!a) return;
-  addLog(+a.dataset.i); setTimeout(renderWho, 300);
-});
-
-$('msg').addEventListener('input', () => { save(K.draft, $('msg').value); updSend(); });
-$('ticks').addEventListener('change', updSend);
-$('all').addEventListener('click', () => { document.querySelectorAll('#ticks input').forEach(c => c.checked = true); updSend(); });
-$('none').addEventListener('click', () => { document.querySelectorAll('#ticks input').forEach(c => c.checked = false); updSend(); });
-
-$('send').addEventListener('click', () => {
-  const text = $('msg').value.trim(), to = picked();
-  if (!text || !to.length || chain) return;
-  const m = {id: 'm' + Date.now(), t: Date.now(), pre: pre.trim(), text, to, done: []};
-  msgs.unshift(m); msgs = msgs.slice(0, 100); save(K.msgs, msgs);
-  $('msg').value = ''; save(K.draft, '');
-  document.querySelectorAll('#ticks input').forEach(c => c.checked = false);
-  chain = {id: m.id, pending: to.slice(), cur: null}; lastDone = null;
-  renderMsgs(); updSend(); step();
-});
-
-$('chain').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b || !chain) return;
-  const c = b.dataset.c;
-  if (c === 'next') step();
-  else if (c === 'reopen') { away = false; step(); }
-  else if (c === 'stop') { stopTimer(); chain = null; lastDone = null; save(K.chain, null); renderChain(); renderMsgs(); updSend(); toast('Đã dừng. Gửi tiếp được ở “Tin đã gửi”.'); }
-  else if (c === 'redo' && lastDone != null) {
-    const m = msgById(chain.id); if (m) { m.done = m.done.filter(x => x !== lastDone); save(K.msgs, msgs); }
-    chain.pending.unshift(lastDone); lastDone = null; step();
-  }
-});
-
-let delArm = null;
-$('msgs').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  const m = msgById(b.dataset.id); if (!m) return;
-  if (b.dataset.act === 'resume' && !chain) {
-    chain = {id: m.id, pending: m.to.filter(i => !m.done.includes(i) && people[i]), cur: null}; lastDone = null;
-    renderMsgs(); updSend(); step();
-  } else if (b.dataset.act === 'reuse') {
-    $('msg').value = m.text; save(K.draft, m.text); updSend(); $('msg').focus(); scrollTo({top: $('msg').offsetTop - 80});
-  } else if (b.dataset.act === 'del') {
-    if (delArm !== m.id) { delArm = m.id; b.textContent = 'Bấm lần nữa để xoá'; setTimeout(() => { if (delArm === m.id) { delArm = null; renderMsgs(); } }, 3000); return; }
-    delArm = null; msgs = msgs.filter(x => x !== m); save(K.msgs, msgs); renderMsgs(); toast('Đã xoá tin');
-  }
-});
-
+$('mode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return;
+  mode = b.dataset.m; save(K.mode, mode); renderSet(); });
 $('cfg').addEventListener('change', e => {
   const r = e.target.id.match(/^([nb])(\d+)$/); if (!r) return;
   const p = people[+r[2]];
   if (r[1] === 'n') p.name = e.target.value.trim() || p.name; else p.pkg = e.target.value;
-  save(K.cfg, people); renderWho(); renderTicks(); renderMsgs();
+  save(K.cfg, people); renderAll();
 });
-$('pre').addEventListener('change', () => { pre = $('pre').value.trim(); save(K.pre, pre); });
-$('reset').addEventListener('click', () => { people = DEFAULT.map(x => ({...x})); save(K.cfg, people); renderAll(); toast('Đã khôi phục tên & trình duyệt'); });
-$('clr').addEventListener('click', () => { log = []; save(K.log, log); renderWho(); });
-
+$('pre').addEventListener('change', () => { pre = $('pre').value.trim() || DEF_PRE; save(K.pre, pre); });
 $('bak').addEventListener('click', async () => {
-  const data = JSON.stringify({app: 'muse', ver: APP_VER, people, pre, msgs});
-  toast(await copy(data) ? 'Đã chép bản sao lưu — dán cất vào Ghi chú' : 'Không chép được');
+  const data = JSON.stringify({app:'muse', ver:APP_VER, people, pre, facts, sync});
+  if (await copy(data)) { save(K.bak, Date.now()); toast('Đã chép bản sao lưu — dán cất vào Ghi chú / Keep'); renderSet(); }
+  else toast('Không chép được');
 });
 $('doimp').addEventListener('click', () => {
   let d; try { d = JSON.parse($('imp').value); } catch { return toast('Bản sao lưu không đúng'); }
-  if (!d || d.app !== 'muse' || !Array.isArray(d.people) || !Array.isArray(d.msgs)) return toast('Bản sao lưu không đúng');
-  people = d.people; save(K.cfg, people); people = loadPeople(); save(K.cfg, people);
-  msgs = d.msgs; save(K.msgs, msgs);
+  if (!d || d.app !== 'muse') return toast('Bản sao lưu không đúng');
+  if (Array.isArray(d.people)) { people = d.people; save(K.cfg, people); people = loadPeople(); save(K.cfg, people); }
+  if (Array.isArray(d.facts)) { facts = d.facts; save(K.facts, facts); }
+  else if (Array.isArray(d.msgs)) { save(K.msgs, d.msgs); save(K.mig, false); return location.reload(); }   // bản sao lưu của v2
+  if (d.sync && typeof d.sync === 'object') { sync = d.sync; save(K.sync, sync); }
   if (typeof d.pre === 'string') { pre = d.pre; save(K.pre, pre); }
-  $('imp').value = ''; renderAll(); toast(`Đã khôi phục ${msgs.length} tin`);
+  $('imp').value = ''; renderAll(); toast(`Đã khôi phục ${facts.filter(f => !f.del).length} tin`);
 });
+/* hiện đúng bàn phím trên Android khi gõ trong bảng trượt */
+$('sheet').addEventListener('focusin', e => { if (e.target.matches('textarea,input')) setTimeout(() => e.target.scrollIntoView({block:'center'}), 300); });
 
-/* ---------- khởi động ---------- */
+/* ================= khởi động ================= */
 document.querySelectorAll('.ver').forEach(e => e.textContent = APP_VER);
 $('news').innerHTML = CHANGELOG.map(l => `<li>${esc(l)}</li>`).join('');
-$('msg').value = load(K.draft, '') || '';
-if (chain && chain.cur != null) chain.cur = null;   // mở lại app giữa chừng → hiện bảng "tiếp theo"
-renderAll();
+go('home');
 }
 </script>
 </body>
