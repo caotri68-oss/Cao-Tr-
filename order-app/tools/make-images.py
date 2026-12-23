@@ -45,6 +45,16 @@ def load(path):
     return bg.convert('RGB')
 
 
+def whiten(im):
+    """Đưa nền xám/xanh nhạt của ảnh chụp về trắng để hoà với khung ảnh trong app."""
+    a = np.asarray(im).astype(float)
+    edge = np.concatenate([a[:, :3].reshape(-1, 3), a[:, -3:].reshape(-1, 3)])
+    bg = np.median(edge, axis=0)
+    if bg.min() < 180 or bg.max() - bg.min() > 12:  # nền màu: tẩy sẽ mất luôn chai trắng
+        return im
+    return Image.fromarray((a * 255 / (bg - 4)).clip(0, 255).astype('uint8'))
+
+
 def crop_product(im):
     """Giữ vật thể lớn nhất trên nền trắng."""
     a = 255 - np.asarray(im).min(axis=2).astype(int)
@@ -72,7 +82,10 @@ def main(src):
     os.makedirs(out, exist_ok=True)
     for pid, names in FILES.items():
         for i, name in enumerate(names):
-            im = ImageOps.contain(crop_product(load(os.path.join(src, '%02d-%s' % (pid, name)))), SIZE, Image.LANCZOS)
+            im = crop_product(whiten(load(os.path.join(src, '%02d-%s' % (pid, name)))))
+            if (pid, i) == (6, 1):  # ảnh này có nền xanh: cho phủ kín khung
+                im = ImageOps.fit(im, SIZE, Image.LANCZOS, centering=(0.42, 0.5))
+            im = ImageOps.contain(im, SIZE, Image.LANCZOS)
             tile = Image.new('RGB', SIZE, 'white')
             tile.paste(im, ((SIZE[0] - im.width) // 2, (SIZE[1] - im.height) // 2))
             tile.save(os.path.join(out, '%d-%d.webp' % (pid, i)), quality=82, method=6)
