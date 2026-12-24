@@ -1,0 +1,33 @@
+HOMEMIND — MỞ NHIỀU TÀI KHOẢN META AI TRÊN 1 ĐIỆN THOẠI
+Hướng dẫn cài đặt (điện thoại Android)
+
+1. TẢI FILE
+   - Bấm vào file HomeMind.apk người bán gửi (Zalo / Messenger) → Tải xuống.
+
+2. CÀI ĐẶT
+   - Mở file vừa tải (trong thông báo hoặc thư mục "Tải xuống").
+   - Nếu máy hỏi "Cho phép cài ứng dụng từ nguồn này?" → bấm Cài đặt → bật "Cho phép từ nguồn này" → quay lại → Cài đặt.
+     · Samsung: Cài đặt → Ứng dụng → (Zalo / My Files) → Cài đặt ứng dụng không xác định → Cho phép.
+     · Xiaomi / Redmi / Poco: Cài đặt → Quyền riêng tư → Ứng dụng không xác định → bật cho Zalo / Trình quản lý tệp.
+   - Nếu Google Play Protect hiện cảnh báo "Ứng dụng không được nhận dạng":
+     bấm "Thông tin chi tiết" → "Vẫn cài đặt". (Cảnh báo này xuất hiện với mọi app không tải từ Google Play.)
+
+3. DÙNG LẦN ĐẦU
+   - Mở HomeMind → "＋ Thêm người đầu tiên" → nhập tên (ví dụ: Bố) → Thêm.
+   - Chạm vào tên → trang Meta AI mở ra → đăng nhập Facebook của người đó. Chỉ cần làm 1 lần.
+   - Làm tương tự cho từng người trong nhà. Không giới hạn số người.
+
+4. DÙNG HẰNG NGÀY
+   - Chạm tên là vào Meta AI của người đó.
+   - Đang ở trong Meta AI: nút ⇄ (màu cam) để chuyển sang người khác, nút ⟳ để tải lại trang, nút ← để về.
+   - Chấm xanh cạnh tên = đã đăng nhập.
+   - Giữ tay lên tên (hoặc bấm ⋯) để đổi tên, đổi màu, đăng xuất.
+
+5. NẾU GẶP LỖI
+   - App báo "Máy chưa hỗ trợ ngăn riêng": vào Google Play, tìm "Android System WebView" → Cập nhật → mở lại HomeMind.
+   - Trang Meta AI trắng / không tải: bấm ⟳, kiểm tra mạng.
+   - Cập nhật bản mới: người bán gửi file mới → cài đè lên, KHÔNG cần gỡ app cũ, không mất đăng nhập.
+   - Gỡ app sẽ xoá toàn bộ đăng nhập trong app.
+
+Lưu ý: HomeMind dùng với Meta AI, không liên kết với Meta hay Facebook. App không đọc và không lưu mật khẩu; đăng nhập do trang Meta/Facebook xử lý.
+Yêu cầu: Android 7 trở lên.

@@ -1,48 +1,41 @@
-# HomeMind Family (thư mục muse/) – app của Robert, sẽ bán cho người Việt
+# HomeMind (thư mục muse/) – app của Robert: mở NHIỀU TÀI KHOẢN META AI trên 1 điện thoại
 KHÔNG phải app AI Studio ở thư mục gốc repo (App.tsx, components/...) — không đụng.
-Chỉ tiếng Việt. Bán đứt (app trả phí), không bản miễn phí, không giới hạn tính năng.
+Chỉ tiếng Việt. Robert tự bán cho người khác bằng cách GỬI FILE APK (KHÔNG Google Play), không mã kích hoạt.
+MỤC ĐÍCH DUY NHẤT: mở Meta AI của từng người. Robert đã yêu cầu BỎ mọi thứ khác (Sổ gia đình, gửi tin,
+nhóm, trợ lý khác, Google Play, trang giới thiệu, chính sách) — đừng thêm lại nếu Robert không yêu cầu.
 
-## App làm gì (v5)
-- Thành viên không giới hạn, mỗi người 1 NGĂN trợ lý AI trong app (WebView hồ sơ riêng, tên hồ sơ = `prof`)
-  → đăng nhập tách biệt. Trợ lý: Meta AI / ChatGPT / Gemini / Copilot / Claude / URL tự nhập.
-  Hồ sơ cũ v3 "muse0".."muse6" được giữ (prof) → không mất đăng nhập. Người mới: prof "hm…".
-- Nhóm (Người lớn, Các con…) để chọn người nhận. Tin: aud {all} | {groups[], people[]}.
-- Sổ gia đình → so với sync[pid] → gói Mới / Sửa / Quên → fill.js điền → người dùng bấm Gửi → sent().
-  KHÔNG tự bấm Gửi, KHÔNG dùng Accessibility (đã chốt với Robert).
-- Trí tuệ trên máy: smartParse() đoán chủ đề / ngày hết hạn / người nhận từ câu gõ. score() = % đồng bộ.
-- 3D toàn app (v5), mức hm.fx3d = strong|mid|off (null = tự chọn theo máy, tự hạ khi < 30 khung hình/giây):
-  quỹ đạo (orbit) + nền sao (sky canvas) + độ nghiêng máy (tilt, chỉ strong); thẻ .t3d nổi theo ngón tay;
-  thành viên = thẻ lật (.flip, mặt sau có Mở/Sửa); chuyển màn .enter; sóng sáng orbit.celebrate() sau khi đồng bộ.
-  off → giao diện phẳng, Nhà thành lưới 2D. Sáng/tối/theo máy.
-- Dự phòng: không có MULTI_PROFILE hoặc chọn "Bằng trình duyệt" → intent:// tới trình duyệt riêng, quay lại hỏi "Đã gửi chưa?".
+## App làm gì (v6)
+- Người không giới hạn, mỗi người 1 NGĂN Meta AI (WebView hồ sơ riêng, tên hồ sơ = `prof`) → đăng nhập tách biệt.
+  Hồ sơ cũ "muse0".."muse6" giữ nguyên (không mất đăng nhập). Người mới: prof "hm…".
+- Màn chính: quỹ đạo 3D (hoặc danh sách) · "Mở tiếp [tên]" · chấm xanh = đã đăng nhập (đoán từ cookie c_user / sess).
+- Trong ngăn (thanh native): ← về · ⇄ chuyển người (hộp chọn native) · ⟳ tải lại.
+- Giữ tên / ⋯: mở, đổi tên/màu, đăng xuất ngăn. Cài đặt: người (sửa, xếp ↑↓, xoá = xoá cả đăng nhập),
+  3D Mạnh/Vừa/Tắt (hm.fx3d), Sáng/Tối, sao lưu danh sách người, Giới thiệu (hỗ trợ lấy từ cau-hinh.js).
+- Không có MULTI_PROFILE → nhắc cập nhật Android System WebView, mở meta.ai bằng trình duyệt.
 
 ## File
 - index.html — MÃ NGUỒN DUY NHẤT giao diện. APP_VER + CHANGELOG ở đầu <script>. Font nhúng: fonts/ (OFL).
-- android/ — Gradle (AGP 8.7.3, androidx.webkit 1.12.1, compile/target 34, min 24).
-  2 flavor: family (cz.robert.muse – máy Robert, cài đè v1–v3) · store (app.homemind.family – Google Play).
-  MainActivity.java: ui WebView + ngăn trợ lý (HashMap theo key) + thanh trên native. fill.js: điền & theo dõi gửi.
-- muse.apk — bản family mới nhất. store/ — .aab/.apk bản store, privacy.html, listing.md, ảnh cửa hàng.
+- cau-hinh.js — tên người bán + liên hệ hỗ trợ (Robert sửa, build lại).
+- android/ — Gradle (AGP 8.7.3, androidx.webkit 1.12.1, compile/target 34, min 24). Assets đồng bộ (Sync) từ muse/.
+  2 flavor: family (cz.robert.muse – máy Robert) · ban (app.homemind.family – bản bán, danh sách trống).
+- muse.apk — bản của Robert. ban/HomeMind.apk + ban/huong-dan-cai.txt — gửi cho khách.
 - CHANGELOG.md — mỗi bản 1 dòng.
 
 ## Cầu nối
-UI → native (MuseApp): multiProfile() api() copy(t) open(url) openChat(key,name,color,url,text,auto)
-  deleteChat(key) status(t) home() haptic() bars(color,light) toast(t)
-native → UI: hmSent(key) hmHome(key) museRefresh() museAway() museBackKey()
-trang AI → native (MuseInner): filled(ok) sent()
+UI → native (MuseApp): multiProfile() api() copy(t) open(url) openChat(key,name,color) setPeople(json[{k,n,c}])
+  deleteChat(key) loginState(jsonKeys) haptic() bars(color,light) toast(t)
+native → UI: hmHome(key) hmOpened(key) hmLogin({key:bool}) museRefresh() museAway() museBackKey()
 
 ## Dữ liệu (localStorage của ui)
-hm.people [{id,prof,name,color,ai,url,mode,pkg}] · hm.groups [{id,name,members[]}]
-hm.facts [{id,topic,text,aud,exp,rev,upd,del}] · hm.sync {pid:{factId:{rev,text}}} · hm.pend · hm.pre
-hm.theme · hm.fx3d · hm.onb · hm.bak · hm.log · hm.mig4 (đã chuyển từ v3) · hm.v3backup (bản gốc khoá muse.*)
-Khoá cũ muse.*.v1 KHÔNG bị xoá. Thông tin gia đình thật KHÔNG lên repo (ảnh cửa hàng dùng dữ liệu mẫu).
+hm.people [{id,prof,name,color}] (trường cũ ai/url/mode có thể còn, bỏ qua) · hm.log · hm.theme · hm.fx3d · hm.homeView
+Dữ liệu cũ (hm.facts, hm.sync, muse.*…) KHÔNG xoá, chỉ không dùng. Thông tin gia đình thật KHÔNG lên repo.
 
 ## Phiên bản
 Cùng số ở: APP_VER (index.html), versionCode + versionName (android/build.gradle), CHANGELOG.md.
 
 ## Build
-GRADLE=… ANDROID_SDK=… KEYSTORE=… KS_PASS=… android/build.sh  → muse.apk + store/homemind-family.{apk,aab}
-Keystore KHÔNG nằm trong repo (khoá v1–v4 cùng 1, SHA-256 b21a2459…). Mất khoá → bản family sau phải gỡ app cũ.
+GRADLE=… ANDROID_SDK=… KEYSTORE=… KS_PASS=… android/build.sh → muse.apk + ban/HomeMind.apk
+Keystore KHÔNG nằm trong repo (cùng 1 khoá cho mọi bản, SHA-256 b21a2459…). Mất khoá → khách phải gỡ app cũ mới cài bản mới.
 
 ## Chưa xác minh trên máy thật
-Đăng nhập trong ngăn WebView (Meta, OpenAI, Microsoft; Google thường chặn WebView), bộ chọn ô chat
-từng trang (fill.js luôn chép tin để dán tay), Google Play có duyệt hay không.
+Đăng nhập Facebook/Meta trong ngăn WebView; dấu "đã đăng nhập" (tên cookie là phỏng đoán).

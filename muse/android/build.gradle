@@ -6,15 +6,15 @@ android {
     defaultConfig {
         minSdk 24
         targetSdk 34
-        versionCode 5
-        versionName '5'
+        versionCode 6
+        versionName '6'
     }
     // family: bản trên máy Robert (giữ mã app cũ -> cài đè, giữ đăng nhập)
-    // store : bản đăng Google Play (mã app riêng)
+    // ban   : bản bán cho khách (gửi file APK trực tiếp, mã app riêng, danh sách trống)
     flavorDimensions 'dist'
     productFlavors {
         family { dimension 'dist'; applicationId 'cz.robert.muse' }
-        store  { dimension 'dist'; applicationId 'app.homemind.family' }
+        ban    { dimension 'dist'; applicationId 'app.homemind.family' }
     }
     buildTypes { release { minifyEnabled false } }
     compileOptions {
@@ -27,10 +27,10 @@ android {
 
 dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
 
-// Giao diện (muse/index.html + font) và fill.js -> assets của APK
-tasks.register('copyMuseAssets', Copy) {
+// Giao diện (muse/index.html + font + cau-hinh.js) -> assets của APK
+tasks.register('copyMuseAssets', Sync) {
     from('../index.html')
-    from('fill.js')
+    from('../cau-hinh.js')
     from('../fonts') { into 'fonts' }
     into("$buildDir/museAssets")
 }

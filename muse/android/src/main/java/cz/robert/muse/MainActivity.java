@@ -1,10 +1,11 @@
 package cz.robert.muse;
 
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -34,43 +35,35 @@ import androidx.webkit.ProfileStore;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 
 /**
- * HomeMind Family (v4).
- * - ui: index.html (hồ sơ mặc định -> giữ nguyên dữ liệu cũ).
- * - Mỗi thành viên 1 ngăn trò chuyện: WebView với hồ sơ riêng (tên hồ sơ = key do UI cấp, vd "muse0", "hm8k2f")
- *   -> đăng nhập tách biệt, số thành viên không giới hạn.
- * - fill.js chạy trong trang trợ lý AI: điền tin + báo đã gửi.
+ * HomeMind (v6) — mở nhiều tài khoản Meta AI trên 1 điện thoại.
+ * - ui: index.html (hồ sơ WebView mặc định).
+ * - Mỗi người 1 ngăn: WebView với hồ sơ riêng (key do UI cấp, vd "muse0", "hm8k2f") → đăng nhập tách biệt.
+ * - Thanh trên ngăn: ← về app · tên · ⇄ chuyển người · ⟳ tải lại.
  */
 public class MainActivity extends Activity {
+    private static final String META = "https://www.meta.ai/";
     private static final int MAX_ALIVE = 3;
     private static final int REQ_FILE = 7;
     private static final int BAR = Color.parseColor("#141a33");
-    private static final int ACC = Color.parseColor("#ffb547");
 
     private FrameLayout holder;
     private LinearLayout chatBox;
     private WebView ui;
-    private TextView barName, barStatus, barFill;
+    private TextView barName, barStatus;
     private View barDot;
 
     private final HashMap<String, WebView> chats = new HashMap<>();
-    private final HashMap<String, String> urlOf = new HashMap<>();
-    private final HashMap<String, String> pending = new HashMap<>();
-    private final HashSet<String> loaded = new HashSet<>();
-    private final HashSet<String> filledOnce = new HashSet<>();
-    private final HashSet<String> autoFill = new HashSet<>();
     private final ArrayList<String> lru = new ArrayList<>();
+    private JSONArray people = new JSONArray();   // [{k,n,c}] do UI gửi
     private String cur = null;
     private boolean multi;
-    private String fillJs;
     private ValueCallback<Uri[]> fileCb;
     private int uiBar = Color.parseColor("#0b1020");
     private boolean uiLight = false;
@@ -79,7 +72,6 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         multi = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE);
-        fillJs = asset("fill.js");
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(uiBar);
@@ -97,7 +89,7 @@ public class MainActivity extends Activity {
         chatBox = new LinearLayout(this);
         chatBox.setOrientation(LinearLayout.VERTICAL);
         chatBox.setBackgroundColor(BAR);
-        chatBox.addView(buildBar(), new LinearLayout.LayoutParams(-1, dp(60)));
+        chatBox.addView(buildBar(), new LinearLayout.LayoutParams(-1, dp(58)));
         holder = new FrameLayout(this);
         chatBox.addView(holder, new LinearLayout.LayoutParams(-1, 0, 1f));
         chatBox.setVisibility(View.GONE);
@@ -108,24 +100,28 @@ public class MainActivity extends Activity {
         ui.loadUrl("file:///android_asset/index.html");
     }
 
-    /* ---------------- thanh trên của ngăn trò chuyện ---------------- */
+    /* ---------------- thanh trên của ngăn ---------------- */
+    private TextView barButton(String text, String desc, View.OnClickListener l) {
+        TextView b = new TextView(this);
+        b.setText(text);
+        b.setTextColor(Color.WHITE);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+        b.setGravity(Gravity.CENTER);
+        b.setContentDescription(desc);
+        b.setOnClickListener(l);
+        return b;
+    }
+
     private View buildBar() {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setBackgroundColor(BAR);
-        bar.setPadding(dp(4), 0, dp(10), 0);
+        bar.setPadding(dp(2), 0, dp(4), 0);
 
-        TextView back = new TextView(this);
-        back.setText("\u2190");
-        back.setTextColor(Color.WHITE);
-        back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
-        back.setGravity(Gravity.CENTER);
-        back.setContentDescription("Về HomeMind");
-        back.setOnClickListener(new View.OnClickListener() {
+        bar.addView(barButton("\u2190", "Về HomeMind", new View.OnClickListener() {
             @Override public void onClick(View v) { haptic(); showHome(); }
-        });
-        bar.addView(back, new LinearLayout.LayoutParams(dp(52), -1));
+        }), new LinearLayout.LayoutParams(dp(50), -1));
 
         barDot = new View(this);
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(dp(12), dp(12));
@@ -141,30 +137,31 @@ public class MainActivity extends Activity {
         barName.setSingleLine(true);
         barStatus = new TextView(this);
         barStatus.setTextColor(Color.parseColor("#c9cfe4"));
-        barStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        barStatus.setMaxLines(2);
+        barStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        barStatus.setSingleLine(true);
         col.addView(barName);
         col.addView(barStatus);
         bar.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        barFill = new TextView(this);
-        barFill.setText("Điền tin");
-        barFill.setTextColor(Color.parseColor("#2a1600"));
-        barFill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        barFill.setTypeface(Typeface.DEFAULT_BOLD);
-        barFill.setGravity(Gravity.CENTER);
-        barFill.setPadding(dp(14), 0, dp(14), 0);
-        GradientDrawable fb = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{ACC, Color.parseColor("#ff8a5c")});
-        fb.setCornerRadius(dp(12));
-        barFill.setBackground(fb);
-        barFill.setOnClickListener(new View.OnClickListener() {
+        TextView sw = barButton("\u21c4", "Chuyển sang người khác", new View.OnClickListener() {
+            @Override public void onClick(View v) { haptic(); pickPerson(); }
+        });
+        GradientDrawable sb = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{Color.parseColor("#ffb547"), Color.parseColor("#ff8a5c")});
+        sb.setCornerRadius(dp(12));
+        sw.setBackground(sb);
+        sw.setTextColor(Color.parseColor("#2a1600"));
+        LinearLayout.LayoutParams swl = new LinearLayout.LayoutParams(dp(52), dp(42));
+        swl.rightMargin = dp(4);
+        bar.addView(sw, swl);
+
+        bar.addView(barButton("\u27f3", "Tải lại trang", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 haptic();
-                if (cur != null && pending.get(cur) != null) { copy(pending.get(cur)); inject(cur); }
+                WebView w = cur == null ? null : chats.get(cur);
+                if (w != null) w.reload();
             }
-        });
-        bar.addView(barFill, new LinearLayout.LayoutParams(-2, dp(44)));
+        }), new LinearLayout.LayoutParams(dp(48), -1));
         return bar;
     }
 
@@ -188,30 +185,44 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Hộp chọn người khác ngay trong ngăn (không cần về màn chính). */
+    private void pickPerson() {
+        final int n = people.length();
+        if (n < 2) { Toast.makeText(this, "Chưa có người khác", Toast.LENGTH_SHORT).show(); return; }
+        final String[] names = new String[n];
+        for (int i = 0; i < n; i++) {
+            JSONObject o = people.optJSONObject(i);
+            String nm = o == null ? "?" : o.optString("n");
+            names[i] = (o != null && o.optString("k").equals(cur)) ? "\u2713  " + nm : "     " + nm;
+        }
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("Mở Meta AI của…")
+                .setItems(names, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        JSONObject o = people.optJSONObject(which);
+                        if (o == null) return;
+                        showChat(o.optString("k"), o.optString("n"), o.optString("c"));
+                        js("window.hmOpened&&hmOpened(" + JSONObject.quote(o.optString("k")) + ")");
+                    }
+                })
+                .setNegativeButton("Đóng", null)
+                .show();
+    }
+
     /* ---------------- mở / đóng ngăn ---------------- */
-    private void showChat(String key, String name, String color, String url, String fill, boolean auto) {
-        if (key == null || key.isEmpty() || url == null || !url.startsWith("http")) return;
+    private void showChat(String key, String name, String color) {
+        if (key == null || key.isEmpty()) return;
         cur = key;
         barName.setText(name);
+        barStatus.setText("Meta AI · đăng nhập 1 lần là nhớ");
         setDot(color);
-        String f = (fill == null || fill.isEmpty()) ? null : fill;
-        if (f == null) pending.remove(key); else pending.put(key, f);
-        filledOnce.remove(key);
-        if (auto) autoFill.add(key); else autoFill.remove(key);
-        barFill.setVisibility(f != null ? View.VISIBLE : View.GONE);
-        barStatus.setText(f == null ? "Trợ lý AI của " + name
-                : auto ? "Đang mở và điền tin…" : "Có tin mới chưa gửi — bấm “Điền tin”");
 
         WebView w = chats.get(key);
         if (w == null) {
             w = createChat(key);
             chats.put(key, w);
             holder.addView(w, new FrameLayout.LayoutParams(-1, -1));
-        }
-        if (!url.equals(urlOf.get(key))) {           // lần đầu hoặc đổi trợ lý AI
-            urlOf.put(key, url);
-            loaded.remove(key);
-            w.loadUrl(url);
+            w.loadUrl(META);
         }
         for (String k : chats.keySet()) chats.get(k).setVisibility(k.equals(key) ? View.VISIBLE : View.GONE);
         lru.remove(key);
@@ -221,10 +232,6 @@ public class MainActivity extends Activity {
         chatBox.setVisibility(View.VISIBLE);
         ui.setVisibility(View.INVISIBLE);
         applyBars(BAR, false);
-        if (f != null && auto) {
-            copy(f);                                  // luôn chép sẵn để dán tay nếu tự điền không được
-            if (loaded.contains(key)) inject(key);
-        }
         w.requestFocus();
     }
 
@@ -233,8 +240,6 @@ public class MainActivity extends Activity {
         if (key.equals(cur)) return;
         WebView w = chats.remove(key);
         if (w != null) { holder.removeView(w); w.destroy(); }
-        urlOf.remove(key);
-        loaded.remove(key);
     }
 
     private void showHome() {
@@ -242,26 +247,37 @@ public class MainActivity extends Activity {
         ui.setVisibility(View.VISIBLE);
         ui.requestFocus();
         applyBars(uiBar, uiLight);
+        flushCookies();
         js("window.hmHome&&hmHome(" + JSONObject.quote(cur == null ? "" : cur) + ")");
     }
 
-    /** Xoá hẳn đăng nhập + dữ liệu của 1 ngăn (khi xoá thành viên). */
-    private boolean deleteChat(String key) {
+    /** Xoá hẳn đăng nhập + dữ liệu của 1 ngăn (đăng xuất hoặc xoá người). */
+    private void deleteChat(String key) {
         WebView w = chats.remove(key);
         if (w != null) { holder.removeView(w); w.destroy(); }
         lru.remove(key);
-        urlOf.remove(key);
-        loaded.remove(key);
-        pending.remove(key);
         if (key.equals(cur)) cur = null;
-        if (!multi) return true;
+        if (!multi) return;
         try {
             Profile p = ProfileStore.getInstance().getProfile(key);
-            if (p == null) return true;
+            if (p == null) return;
             p.getCookieManager().removeAllCookies(null);
             p.getWebStorage().deleteAllData();
             try { ProfileStore.getInstance().deleteProfile(key); } catch (Exception ignored) { }
-            return true;
+        } catch (Exception ignored) { }
+    }
+
+    /** Đoán ngăn đã đăng nhập chưa (có cookie phiên của Facebook / Meta AI). */
+    private boolean loggedIn(String key) {
+        if (!multi) return false;
+        try {
+            Profile p = ProfileStore.getInstance().getProfile(key);
+            if (p == null) return false;
+            CookieManager cm = p.getCookieManager();
+            String fb = cm.getCookie("https://www.facebook.com");
+            String ma = cm.getCookie("https://www.meta.ai");
+            return (fb != null && fb.contains("c_user="))
+                    || (ma != null && (ma.contains("c_user=") || ma.contains("sess")));
         } catch (Exception e) {
             return false;
         }
@@ -289,18 +305,9 @@ public class MainActivity extends Activity {
         s.setUseWideViewPort(true);
         // User-Agent như Chrome thường (bỏ dấu "wv") để trang đăng nhập không coi là khung nhúng
         s.setUserAgentString(s.getUserAgentString().replace("; wv", "").replaceAll("Version/\\d+\\.\\d+ ", ""));
-        w.addJavascriptInterface(new InnerBridge(key), "MuseInner");
-        w.setWebViewClient(new ChatClient(key));
+        w.setWebViewClient(new ChatClient());
         w.setWebChromeClient(new ChatChrome());
         return w;
-    }
-
-    private void inject(String key) {
-        WebView w = chats.get(key);
-        String t = pending.get(key);
-        if (w == null || t == null || fillJs == null) return;
-        filledOnce.add(key);
-        w.evaluateJavascript(fillJs.replace("__TEXT__", JSONObject.quote(t)), null);
     }
 
     /* ---------------- tiện ích ---------------- */
@@ -314,30 +321,6 @@ public class MainActivity extends Activity {
         try { getWindow().getDecorView().performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); } catch (Exception ignored) { }
     }
 
-    private boolean copy(String text) {
-        try {
-            ClipboardManager cb = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            cb.setPrimaryClip(ClipData.newPlainText("HomeMind", text));
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    private String asset(String name) {
-        try {
-            InputStream in = getAssets().open(name);
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buf = new byte[8192];
-            int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            in.close();
-            return out.toString("UTF-8");
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
     private boolean view(String url) {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -347,55 +330,53 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Chế độ trình duyệt: intent://...;package=... mở bằng trình duyệt riêng của thành viên. */
-    private boolean handleExternal(String url) {
-        if (url.startsWith("file:")) return false;
-        if (url.startsWith("intent:")) {
-            Intent i;
-            try {
-                i = Intent.parseUri(url, Intent.URI_INTENT_SCHEME);
-            } catch (Exception e) {
-                return true;
+    private void flushCookies() {
+        CookieManager.getInstance().flush();
+        if (!multi) return;
+        try {
+            for (String name : ProfileStore.getInstance().getAllProfileNames()) {
+                Profile p = ProfileStore.getInstance().getProfile(name);
+                if (p != null) p.getCookieManager().flush();
             }
-            i.addCategory(Intent.CATEGORY_BROWSABLE);
-            i.setComponent(null);
-            i.setSelector(null);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            try {
-                startActivity(i);
-            } catch (ActivityNotFoundException e) {
-                String pkg = i.getPackage();
-                if (pkg != null && !view("market://details?id=" + pkg))
-                    view("https://play.google.com/store/apps/details?id=" + pkg);
-            }
-            return true;
-        }
-        view(url);
-        return true;
+        } catch (Exception ignored) { }
     }
 
-    /* ---------------- cầu nối ---------------- */
+    /* ---------------- cầu nối với index.html ---------------- */
     private final class UiBridge {
         @JavascriptInterface public boolean multiProfile() { return multi; }
-        @JavascriptInterface public int api() { return 4; }
-        @JavascriptInterface public boolean copy(String text) { return MainActivity.this.copy(text); }
+        @JavascriptInterface public int api() { return 6; }
+        @JavascriptInterface public boolean copy(String text) {
+            try {
+                ClipboardManager cb = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                cb.setPrimaryClip(ClipData.newPlainText("HomeMind", text));
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
         @JavascriptInterface public void open(final String url) {
-            runOnUiThread(new Runnable() { @Override public void run() { handleExternal(url); } });
+            runOnUiThread(new Runnable() { @Override public void run() { view(url); } });
         }
-        @JavascriptInterface public void openChat(final String key, final String name, final String color,
-                                                  final String url, final String fill, final boolean auto) {
-            runOnUiThread(new Runnable() { @Override public void run() { showChat(key, name, color, url, fill, auto); } });
+        @JavascriptInterface public void openChat(final String key, final String name, final String color) {
+            runOnUiThread(new Runnable() { @Override public void run() { showChat(key, name, color); } });
         }
-        @JavascriptInterface public boolean deleteChat(final String key) {
-            final boolean[] r = {true};
-            runOnUiThread(new Runnable() { @Override public void run() { r[0] = MainActivity.this.deleteChat(key); } });
-            return r[0];
+        @JavascriptInterface public void setPeople(final String json) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try { people = new JSONArray(json); } catch (Exception ignored) { }
+            } });
         }
-        @JavascriptInterface public void status(final String text) {
-            runOnUiThread(new Runnable() { @Override public void run() { barStatus.setText(text); } });
+        @JavascriptInterface public void deleteChat(final String key) {
+            runOnUiThread(new Runnable() { @Override public void run() { MainActivity.this.deleteChat(key); } });
         }
-        @JavascriptInterface public void home() {
-            runOnUiThread(new Runnable() { @Override public void run() { showHome(); } });
+        @JavascriptInterface public void loginState(final String keysJson) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                JSONObject out = new JSONObject();
+                try {
+                    JSONArray ks = new JSONArray(keysJson);
+                    for (int i = 0; i < ks.length(); i++) out.put(ks.getString(i), loggedIn(ks.getString(i)));
+                } catch (Exception ignored) { }
+                js("window.hmLogin&&hmLogin(" + out.toString() + ")");
+            } });
         }
         @JavascriptInterface public void haptic() {
             runOnUiThread(new Runnable() { @Override public void run() { MainActivity.this.haptic(); } });
@@ -413,52 +394,21 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Gọi từ fill.js chạy trong trang trợ lý AI của 1 thành viên. */
-    private final class InnerBridge {
-        private final String key;
-        InnerBridge(String key) { this.key = key; }
-
-        @JavascriptInterface public void filled(final boolean ok) {
-            runOnUiThread(new Runnable() { @Override public void run() {
-                if (!key.equals(cur) || pending.get(key) == null) return;
-                barStatus.setText(ok ? "Tin đã điền sẵn — bấm nút Gửi của trợ lý AI"
-                        : "Chưa thấy ô chat (cần đăng nhập?) — tin đã chép: nhấn giữ ô chat → Dán");
-            } });
-        }
-
-        @JavascriptInterface public void sent() {
-            runOnUiThread(new Runnable() { @Override public void run() {
-                if (pending.remove(key) == null) return;
-                if (key.equals(cur)) {
-                    barFill.setVisibility(View.GONE);
-                    barStatus.setText("\u2705 Đã gửi");
-                    haptic();
-                }
-                js("window.hmSent&&hmSent(" + JSONObject.quote(key) + ")");
-            } });
-        }
-    }
-
     private final class UiClient extends WebViewClient {
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-            return handleExternal(r.getUrl().toString());
+            String u = r.getUrl().toString();
+            if (u.startsWith("file:")) return false;
+            view(u);
+            return true;
         }
     }
 
     private final class ChatClient extends WebViewClient {
-        private final String key;
-        ChatClient(String key) { this.key = key; }
-
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             String u = r.getUrl().toString();
-            if (u.startsWith("http://") || u.startsWith("https://")) return false;   // đăng nhập, trợ lý AI: ở lại trong ngăn
+            if (u.startsWith("http://") || u.startsWith("https://")) return false;   // đăng nhập, Meta AI: ở lại trong ngăn
             if (u.startsWith("mailto:") || u.startsWith("tel:")) view(u);
             return true;                                                               // fb://, intent://... bỏ qua
-        }
-
-        @Override public void onPageFinished(WebView v, String url) {
-            loaded.add(key);
-            if (key.equals(cur) && pending.get(key) != null && autoFill.contains(key) && !filledOnce.contains(key)) inject(key);
         }
     }
 
@@ -511,15 +461,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         js("window.museAway&&museAway()");
-        CookieManager.getInstance().flush();
-        if (multi) {
-            try {
-                for (String name : ProfileStore.getInstance().getAllProfileNames()) {
-                    Profile p = ProfileStore.getInstance().getProfile(name);
-                    if (p != null) p.getCookieManager().flush();
-                }
-            } catch (Exception ignored) { }
-        }
+        flushCookies();
     }
 
     @Override
