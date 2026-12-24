@@ -92,6 +92,63 @@ class Points {
   }
 }
 
+// Pháo giấy: miếng giấy chữ nhật lật xoay, rơi chậm, đung đưa. Nằm trong không gian camera
+// (cách 6 đơn vị) nên luôn rơi từ trên xuống theo màn hình, ở mọi góc máy.
+class Confetti {
+  constructor(camera, n) {
+    this.cam = camera; this.n = n; this.next = 0; this.Z = -6;
+    const g = new THREE.PlaneGeometry(0.075, 0.13);
+    this.mesh = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false, transparent: true, depthTest: false }), n);
+    this.mesh.renderOrder = 20; this.mesh.frustumCulled = false; this.mesh.count = n;
+    this.p = []; this.dummy = new THREE.Object3D(); this.tmp = new THREE.Color();
+    this.palette = ['#ff5d8f', '#ffd23f', '#3ec1ff', '#6ee27a', '#b26bff', '#ff8a3d', '#ffffff'].map(c => new THREE.Color(c));
+    for (let i = 0; i < n; i++) {
+      this.p.push({ life: 0, x: 0, y: 0, vx: 0, vy: 0, rx: 0, ry: 0, rz: 0, sx: 0, sy: 0, sz: 0, ph: 0, c: this.palette[0] });
+      this.mesh.setColorAt(i, this.tmp.setRGB(0, 0, 0));
+      this.dummy.scale.setScalar(0); this.dummy.updateMatrix(); this.mesh.setMatrixAt(i, this.dummy.matrix);
+    }
+    camera.add(this.mesh);
+  }
+  half() { const hh = -this.Z * Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)); return [hh * this.cam.aspect, hh]; }
+  spawn(x, y, vx, vy) {
+    const q = this.p[this.next]; this.next = (this.next + 1) % this.n;
+    Object.assign(q, { life: 4.5 + Math.random() * 1.5, x, y, vx, vy, rx: Math.random() * 6, ry: Math.random() * 6, rz: Math.random() * 6,
+      sx: (Math.random() - 0.5) * 14, sy: (Math.random() - 0.5) * 10, sz: (Math.random() - 0.5) * 6, ph: Math.random() * 6,
+      c: this.palette[Math.random() * this.palette.length | 0] });
+  }
+  burst(count) { // hai ống pháo ở hai góc dưới bắn chéo lên
+    const [hw, hh] = this.half();
+    for (let i = 0; i < count; i++) {
+      const side = i % 2 ? 1 : -1, sp = hh * (2.2 + Math.random() * 1.4), ang = THREE.MathUtils.degToRad(62 + Math.random() * 22);
+      this.spawn(side * hw * 0.95, -hh * 0.95, -side * Math.cos(ang) * sp * Math.min(1.4, hw / hh + 0.4), Math.sin(ang) * sp);
+    }
+  }
+  rain(count) {
+    const [hw, hh] = this.half();
+    for (let i = 0; i < count; i++) this.spawn((Math.random() * 2 - 1) * hw, hh * (1.05 + Math.random() * 0.8), (Math.random() - 0.5) * 0.3, -Math.random() * 0.3);
+  }
+  update(dt) {
+    let any = false; const [, hh] = this.half();
+    for (let i = 0; i < this.n; i++) {
+      const q = this.p[i];
+      if (q.life <= 0) continue;
+      any = true; q.life -= dt; q.ph += dt * 3;
+      q.vy -= hh * 1.1 * dt;                    // trọng lực
+      const drag = Math.pow(0.12, dt);          // cản gió → rơi chậm
+      q.vx *= drag; q.vy = Math.max(q.vy * (q.vy > 0 ? 0.985 : drag), -hh * 0.32);
+      q.x += (q.vx + Math.sin(q.ph) * hh * 0.08) * dt; q.y += q.vy * dt;
+      q.rx += q.sx * dt; q.ry += q.sy * dt; q.rz += q.sz * dt;
+      const fade = Math.min(1, q.life / 0.6);
+      this.dummy.position.set(q.x, q.y, this.Z); this.dummy.rotation.set(q.rx, q.ry, q.rz);
+      this.dummy.scale.setScalar(q.life > 0 ? fade : 0); this.dummy.updateMatrix(); this.mesh.setMatrixAt(i, this.dummy.matrix);
+      const shine = 0.55 + 0.45 * Math.abs(Math.cos(q.rx) * Math.cos(q.ry)); // mặt giấy lật → sáng tối
+      this.mesh.setColorAt(i, this.tmp.copy(q.c).multiplyScalar(shine));
+    }
+    if (any || this.wasActive) { this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor.needsUpdate = true; }
+    this.wasActive = any;
+  }
+}
+
 export class Scene3D {
   constructor(canvas, atlasImage, config, quality) {
     this.cfg = config;
@@ -141,8 +198,10 @@ export class Scene3D {
     this.dotTex = softDot();
 
     this.fx = new Points(900, false);
-    this.glow = new Points(400, true);
+    this.glow = new Points(900, true);
     this.scene.add(this.fx.mesh, this.glow.mesh);
+    this.confetti = new Confetti(this.camera, 320);
+    this.scene.add(this.camera);
 
     this.buildLights();
     this.buildWorld();
@@ -385,8 +444,8 @@ export class Scene3D {
       if (a.jump > 0) a.jump = Math.max(0, a.jump - dt * 1.6);
       const jy = Math.sin(a.jump * Math.PI) * 1.6;
       const squash = 1 + (moving ? Math.sin(a.hop * 2) * 0.04 : Math.sin(performance.now() / 400 + a.idx) * 0.03);
-      a.sprite.position.set(a.pos.x, 0.05 + 0.62 + hopY + jy, a.pos.z);
-      a.sprite.scale.set(1.25 / squash, 1.25 * squash, 1);
+      a.sprite.position.set(a.pos.x, 0.05 + 0.74 + hopY + jy, a.pos.z);
+      a.sprite.scale.set(1.5 / squash, 1.5 * squash, 1);
       a.shadow.position.set(a.pos.x, -0.57, a.pos.z);
       a.shadow.scale.setScalar(1 - (hopY + jy) * 0.25);
     }
@@ -447,10 +506,26 @@ export class Scene3D {
       cam.lookAt(0, 0, 0);
       cam.setViewOffset(w, h, 0, (this.insets.bottom - this.insets.top) / 2, w, h);
     } else if (this.mode === 'zoo') {
-      const d = cam.aspect < 1 ? 17 / Math.max(0.55, cam.aspect) * 0.62 : 15;
-      cam.position.set(0, d * 0.62, d * 0.78);
-      cam.lookAt(0, 0, 0);
+      // Khung cần thấy: hàng rào elip 6.6 (trục x) × 5.2 (trục z) + lề, chừa thanh tiêu đề và dòng gợi ý.
+      // Màn hình dọc: xoay máy quay nhìn dọc theo trục dài của vườn và mở góc nhìn rộng hơn.
+      const portrait = cam.aspect < 0.95;
+      cam.fov = portrait ? 50 : 40;
+      const halfW = portrait ? 6.0 : 7.5, halfD = portrait ? 7.4 : 6.1, tilt = portrait ? 0.62 : 0.72;
+      const usable = Math.max(0.45, (h - this.insets.top - this.insets.bottom) / h);
+      const vf = THREE.MathUtils.degToRad(cam.fov);
+      const hf = 2 * Math.atan(Math.tan(vf / 2) * cam.aspect);
+      const needH = halfW / Math.tan(hf / 2) + halfD * Math.sin(tilt) * 0.3;
+      const needV = (halfD * Math.cos(tilt) + 1.1) / Math.tan(vf / 2) / usable * 1.08;
+      const d = Math.max(needH, needV);
+      if (portrait) cam.position.set(d * Math.sin(tilt), d * Math.cos(tilt), 0);
+      else cam.position.set(0, d * Math.cos(tilt), d * Math.sin(tilt));
+      cam.lookAt(portrait ? 0.3 : 0, 0, portrait ? 0 : 0.3);
+      cam.setViewOffset(w, h, 0, (this.insets.bottom - this.insets.top) / 2, w, h);
+      this.scene.fog.near = d * 0.95; this.scene.fog.far = d * 2.6;
     }
+    if (this.mode !== 'zoo') { cam.fov = 36; this.scene.fog.near = 22; this.scene.fog.far = 52; }
+    this.pxScale = h * this.renderer.getPixelRatio() / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)));
+    for (const p of [this.fx, this.glow, this.greyWind, this.fireflies]) if (p) p.mat.uniforms.uScale.value = this.pxScale;
     cam.updateProjectionMatrix();
   }
 
@@ -745,12 +820,72 @@ export class Scene3D {
     }
   }
 
-  celebrate() {
-    const colors = ['#ff6fa8', '#ffd23f', '#5ec8ff', '#76d13d', '#b26bff', '#ff8a3d'];
-    for (let i = 0; i < 160; i++) {
-      const p = new THREE.Vector3((Math.random() - 0.5) * this.C, 1 + Math.random(), (Math.random() - 0.5) * this.R);
-      this.fx.emit(p, new THREE.Vector3((Math.random() - 0.5) * 4, 4 + Math.random() * 5, (Math.random() - 0.5) * 4), new THREE.Color(colors[i % 6]), 0.25 + Math.random() * 0.2, 1.4 + Math.random(), 6);
+  // ---------- hiệu ứng thắng màn ----------
+  // Trình tự: sóng màu lan ra (0s) → thú được cứu nhảy ra khỏi bàn (0.15s) → 3 chùm pháo hoa
+  // (0.3s, 0.65s, 1.0s) → pháo giấy bắn từ hai góc dưới và rơi lả tả (0.5s → 5s).
+  celebrate(rescueIdx, onBurst) {
+    const low = this.quality === 'low';
+    this.colorWave();
+    if (rescueIdx !== undefined && rescueIdx !== null) setTimeout(() => this.animalLeap(rescueIdx), 150);
+    [300, 650, 1000].forEach((ms, k) => setTimeout(() => { this.firework(k, low); onBurst && onBurst(k); }, ms));
+    setTimeout(() => this.confetti.burst(low ? 90 : 190), 450);
+    setTimeout(() => this.confetti.rain(low ? 40 : 90), 1100);
+  }
+
+  colorWave() {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 64), new THREE.MeshBasicMaterial({
+      color: '#fff3b0', transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+    }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = -0.3; this.scene.add(ring);
+    const cols = ['#ffd23f', '#ff6fa8', '#76d13d', '#5ec8ff'].map(c => new THREE.Color(c));
+    let lastR = 0;
+    this.tween(1700, k => {
+      const r = 0.5 + easeOut(k) * 26;
+      ring.scale.setScalar(r); ring.material.opacity = 0.9 * (1 - k);
+      if (r - lastR > 0.9) { // tia lấp lánh rải theo vòng sóng
+        lastR = r;
+        const n = this.quality === 'low' ? 6 : 14;
+        for (let i = 0; i < n; i++) {
+          const a = Math.random() * Math.PI * 2;
+          this.glow.emit(new THREE.Vector3(Math.cos(a) * r, -0.2, Math.sin(a) * r), new THREE.Vector3(0, 1.5 + Math.random() * 2, 0), cols[i % 4], 0.5, 0.9, 1);
+        }
+      }
+    }, () => { this.scene.remove(ring); ring.geometry.dispose(); ring.material.dispose(); });
+  }
+
+  firework(k, low) {
+    const spots = [[-0.28, 0.2], [0.3, -0.05], [0, 0.32]];
+    const [fx, fz] = spots[k % 3];
+    const c = new THREE.Vector3(fx * this.C * S, 2.2 + k * 0.4, (fz - 0.25) * this.R * S);
+    const palette = [['#ffd23f', '#fff6c9'], ['#ff6fa8', '#ffd1e3'], ['#5ec8ff', '#d9f4ff']][k % 3].map(x => new THREE.Color(x));
+    const n = low ? 40 : 90;
+    for (let i = 0; i < n; i++) {
+      const u = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u);
+      const sp = 3.2 + Math.random() * 1.2;
+      const v = new THREE.Vector3(r * Math.cos(th) * sp, u * sp + 0.8, r * Math.sin(th) * sp);
+      this.glow.emit(c, v, palette[i % 2], 0.32 + Math.random() * 0.18, 1.1 + Math.random() * 0.5, 2.2);
     }
+    this.glow.emit(c, new THREE.Vector3(), new THREE.Color('#ffffff'), 2.6, 0.35, 0);
+  }
+
+  animalLeap(idx) {
+    const map = this.atlas.clone(); map.needsUpdate = true;
+    map.repeat.set(1 / 6, 1 / 4); map.offset.set((idx % 6) / 6, 1 - (Math.floor(idx / 6) + 1) / 4);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, toneMapped: false }));
+    sp.renderOrder = 10; this.scene.add(sp);
+    const start = new THREE.Vector3(0, TILE_TOP, 0);
+    const end = start.clone().lerp(this.camera.position, 0.55);
+    const col = new THREE.Color(this.cfg.animals[idx].color), gold = new THREE.Color('#ffe27a');
+    this.tween(1250, k => {
+      const a = easeOut(Math.min(1, k / 0.75));
+      const p = start.clone().lerp(end, a); p.y += Math.sin(Math.min(1, k / 0.75) * Math.PI) * 2.2;
+      sp.position.copy(p);
+      const pop = k < 0.15 ? easeBack(k / 0.15) : 1;
+      sp.scale.setScalar((0.4 + a * 1.6) * pop);
+      sp.material.rotation = Math.sin(k * Math.PI * 3) * 0.18 * (1 - k);
+      sp.material.opacity = k > 0.82 ? 1 - (k - 0.82) / 0.18 : 1;
+      if (k < 0.8 && Math.random() < 0.7) this.glow.emit(p, new THREE.Vector3((Math.random() - 0.5) * 1.5, -0.5, (Math.random() - 0.5) * 1.5), Math.random() < 0.5 ? col : gold, 0.35, 0.6, 0);
+    }, () => { this.scene.remove(sp); map.dispose(); sp.material.dispose(); });
   }
 
   // ---------- vòng lặp ----------
@@ -772,7 +907,7 @@ export class Scene3D {
       v.group.position.y = v.lift + bob;
       if (v.hint) { const k = 0.25 + 0.25 * Math.sin(time * 7); for (const m of v.mats) { m.emissive.set('#3ddc97'); m.emissiveIntensity = k; } }
     }
-    this.fx.update(dt); this.glow.update(dt);
+    this.fx.update(dt); this.glow.update(dt); this.confetti.update(dt);
     this.updateAmbient(dt, time);
     if (this.zoo.visible) this.updateZoo(dt);
     if (this.mode === 'menu') {

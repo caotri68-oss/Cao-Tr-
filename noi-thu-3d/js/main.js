@@ -58,6 +58,16 @@ function modal(html, onBind) {
   onBind && onBind($('modalCard'));
   const f = $('modalCard').querySelector('button'); f && f.focus({ preventScroll: true });
 }
+function paperRain(n) { // pháo giấy rơi phía trên bảng thắng
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cols = ['#ff5d8f', '#ffd23f', '#3ec1ff', '#6ee27a', '#b26bff', '#ff8a3d'];
+  const box = $('paper');
+  box.innerHTML = Array.from({ length: n }, () => {
+    const d = 2.6 + Math.random() * 2.2;
+    return `<i style="left:${(Math.random() * 100).toFixed(1)}%;background:${cols[Math.random() * 6 | 0]};animation-duration:${d.toFixed(2)}s;animation-delay:${(Math.random() * 1.6).toFixed(2)}s;--dx:${((Math.random() - 0.5) * 120).toFixed(0)}px;--r:${(540 + Math.random() * 900).toFixed(0)}deg"></i>`;
+  }).join('');
+  clearTimeout(paperRain.t); paperRain.t = setTimeout(() => { box.innerHTML = ''; }, 6500);
+}
 function closeModal() { $('modal').hidden = true; $('modalCard').innerHTML = ''; }
 const fmt = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -176,9 +186,15 @@ function showZoo() {
   closeModal(); show('scrZoo');
   const list = rescued();
   scene.setMode('zoo'); scene.setZooAnimals(list);
+  requestAnimationFrame(zooInsets);
   scene.setColorTarget(0.35 + regionProgress() * 0.65);
   $('zooCount').textContent = t('zooCount', { a: list.length, b: CONFIG.animals.length });
   $('zooHint').textContent = list.length ? t('zooHint') : t('zooEmpty');
+}
+
+function zooInsets() {
+  const bar = document.querySelector('#scrZoo .bar'), hint = $('zooHint');
+  scene.setInsets(bar.offsetHeight + 4, innerHeight - hint.getBoundingClientRect().top + 8);
 }
 
 // ---------- màn chơi ----------
@@ -411,15 +427,15 @@ function win() {
   save.stars[g.li] = Math.max(save.stars[g.li] || 0, stars);
   save.best[g.li] = Math.max(save.best[g.li] || 0, g.score);
   persist();
-  scene.setColorTarget(1); scene.celebrate(); sound.win(); vibrate(40);
+  scene.setColorTarget(1); scene.celebrate(g.rescueIdx, k => sound.firework(k)); sound.win(); vibrate(40);
   renderHud();
   const story = ANIMAL_STORY[getLang()][g.def.rescue] || '';
   const last = g.li === LEVELS.length - 1;
   setTimeout(() => {
     const unlockHtml = unlock ? `<div class="unlock">${face(animalIndex(CONFIG.skills[unlock].animal))}<div><b>${esc(t('skillUnlocked', { skill: t('skill_' + unlock) }))}</b><span>${esc(t('skillDesc_' + unlock))}</span></div></div>` : '';
     const regionHtml = last && first ? `<p><b>${esc(t('regionDone'))}</b></p><p class="sub">${esc(t('regionDoneSub'))}</p>` : '';
-    modal(`<div class="starrow">${[0, 1, 2].map(k => ICON.star(GOLD).replace('<svg', `<svg class="${k < stars ? 'on' : 'off'}" style="animation-delay:${0.15 + k * 0.22}s"`)).join('')}</div>
-      ${face(g.rescueIdx, 'face bigface')}
+    modal(`<div class="starrow">${[0, 1, 2].map(k => ICON.star(GOLD).replace('<svg', `<svg class="${k < stars ? 'on' : 'off'}" style="animation-delay:${0.25 + k * 0.28}s"`)).join('')}</div>
+      <div class="hero"><i class="rays"></i>${face(g.rescueIdx, 'face bigface')}</div>
       <h3>${esc(t('rescueTitle', { name: animalName(g.rescueIdx) }))}</h3>
       <p>${esc(story)}</p>
       <p class="sub">${t('score')}: <b>${g.score.toLocaleString()}</b> · ${t('best')}: ${(save.best[g.li] || 0).toLocaleString()}</p>
@@ -429,11 +445,12 @@ function win() {
         <button class="btn cream" id="mZoo" type="button">${t('zoo')}</button>
         <button class="btn cream" id="mMap" type="button">${t('toMap')}</button>
       </div>`, () => {
-      [0, 1, 2].forEach(k => k < stars && setTimeout(() => sound.star(k), 150 + k * 220));
+      [0, 1, 2].forEach(k => k < stars && setTimeout(() => sound.star(k), 420 + k * 280));
+      paperRain(scene.quality === 'low' ? 24 : 48);
       if ($('mNext')) $('mNext').onclick = () => startLevel(g.li + 1);
       $('mZoo').onclick = showZoo; $('mMap').onclick = showMap;
     });
-  }, 900);
+  }, 1400);
 }
 
 function lose(reason) {
@@ -516,7 +533,7 @@ function bindInput() {
     if (document.hidden) { sound.suspend(); if (game && !game.over) pauseGame(); }
     else sound.resume();
   });
-  addEventListener('resize', () => { if (screen === 'scrGame') scene.setInsets($('hudTop').offsetHeight + 6, $('hudBottom').offsetHeight + 8); if (screen === 'scrMap') showMap(); });
+  addEventListener('resize', () => { if (screen === 'scrGame') scene.setInsets($('hudTop').offsetHeight + 6, $('hudBottom').offsetHeight + 8); if (screen === 'scrMap') showMap(); if (screen === 'scrZoo') zooInsets(); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && screen === 'scrGame') { if (game && game.paused) { closeModal(); game.paused = false; } else pauseGame(); } });
   // Bầu trời CSS khử màu theo thế giới
   let lastSat = -1;

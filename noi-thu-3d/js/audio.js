@@ -72,6 +72,11 @@ export class Sound {
   cleanse() { if (this.sfxOn) this.tone(660, 0.2, { type: 'sine', vol: 0.08, slide: 990 }); }
   win() { if (this.sfxOn) [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => this.tone(hz(s), 0.5, { type: 'triangle', vol: 0.12, when: i * 0.09 })); }
   lose() { if (this.sfxOn) [7, 3, 0].forEach((s, i) => this.tone(hz(s - 12), 0.5, { type: 'sine', vol: 0.12, when: i * 0.18 })); }
+  firework(k) { // tiếng nổ bụp + lấp lánh
+    if (!this.sfxOn) return;
+    this.noise(0.35, { vol: 0.14, hp: 400 });
+    [0, 1, 2, 3].forEach(i => this.tone(2200 + Math.random() * 1600, 0.06, { type: 'sine', vol: 0.035, when: 0.12 + i * 0.07 + k * 0.01 }));
+  }
   star(i) { if (this.sfxOn) this.tone(hz(12 + [0, 4, 7][i]), 0.3, { type: 'triangle', vol: 0.12 }); }
   boing() { if (this.sfxOn) this.tone(300, 0.25, { type: 'sine', vol: 0.12, slide: 700 }); }
 

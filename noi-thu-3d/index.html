@@ -137,13 +137,29 @@ svg{display:block}
 #modal .sub{color:var(--muted);font-size:15px}
 #modal .btns{display:flex;flex-direction:column;gap:12px;width:100%;margin-top:6px}
 #modal .btns .btn{width:100%}
-.bigface{width:132px;height:132px;animation:hop 1s ease-in-out infinite}
+.hero{position:relative;width:200px;height:170px;display:grid;place-items:center;margin:-6px 0 -10px}
+.rays{position:absolute;left:50%;top:50%;width:300px;height:300px;margin:-150px 0 0 -150px;border-radius:50%;
+  background:repeating-conic-gradient(from 0deg,rgba(255,210,63,.55) 0deg 10deg,rgba(255,210,63,0) 10deg 22.5deg);
+  -webkit-mask:radial-gradient(circle,#000 18%,transparent 68%);mask:radial-gradient(circle,#000 18%,transparent 68%);
+  animation:spin 14s linear infinite,raysIn .6s ease-out both}
+.hero::before{content:"";position:absolute;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,rgba(255,240,180,.95),rgba(255,240,180,0) 70%)}
+.bigface{position:relative;width:140px;height:140px;animation:heroIn .55s cubic-bezier(.3,1.6,.5,1) both,hop 1.1s ease-in-out .6s infinite}
+#paper{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#paper i{position:absolute;top:-24px;width:9px;height:15px;border-radius:2px;animation:paperFall linear forwards}
+@keyframes paperFall{0%{transform:translate(0,0) rotate3d(1,1,0,0deg);opacity:1}
+  85%{opacity:1}100%{transform:translate(var(--dx),105vh) rotate3d(1,.6,.2,var(--r));opacity:0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes raysIn{from{opacity:0;transform:scale(.3)}}
+@keyframes heroIn{from{transform:scale(.2) translateY(40px);opacity:0}}
 @keyframes hop{0%,100%{transform:translateY(0) scale(1,1)}40%{transform:translateY(-16px) scale(.96,1.05)}55%{transform:translateY(0) scale(1.06,.94)}}
 .starrow{display:flex;gap:6px;justify-content:center}
-.starrow svg{width:56px;height:56px;opacity:0;transform:scale(.3)}
+.starrow svg{width:56px;height:56px;opacity:0;transform:translateY(60px) scale(.2) rotate(-120deg)}
+.starrow svg:nth-child(2){width:68px;height:68px;margin-top:-10px}
 .starrow svg.on{animation:starIn .45s cubic-bezier(.3,1.6,.5,1) forwards}
 .starrow svg.off{animation:starIn .3s forwards;filter:grayscale(1) opacity(.35)}
-@keyframes starIn{to{opacity:1;transform:scale(1)}}
+@keyframes starIn{60%{opacity:1;transform:translateY(-8px) scale(1.25) rotate(12deg);filter:drop-shadow(0 0 12px #ffd23f)}to{opacity:1;transform:none;filter:drop-shadow(0 0 4px rgba(255,210,63,.6))}}
+.starrow svg.off{animation-name:starOff}
+@keyframes starOff{to{opacity:1;transform:none}}
 .unlock{display:flex;align-items:center;gap:10px;background:#e6f8e9;border:2px dashed #7ccf8a;border-radius:16px;padding:8px 12px;text-align:left;width:100%}
 .unlock .face{width:46px;height:46px;flex:none}
 .unlock b{display:block;font:800 17px var(--f-display);color:var(--leaf-deep)}
@@ -250,6 +266,7 @@ svg{display:block}
   <div id="floaters"></div>
   <div id="toast"></div>
   <div id="modal" hidden><div class="card" id="modalCard"></div></div>
+  <div id="paper"></div>
   <div id="fatal" hidden><div class="card" id="fatalMsg"></div></div>
 </div>
 <script type="module" src="js/main.js"></script>
