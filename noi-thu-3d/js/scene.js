@@ -34,16 +34,60 @@ function softDot() {
   x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-function clockTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 96;
+
+// Vân gỗ vẽ bằng canvas (không cần file ảnh)
+function woodTexture(base, dark, light) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
   const x = c.getContext('2d');
-  x.fillStyle = '#ffffff'; x.beginPath(); x.arc(48, 48, 44, 0, Math.PI * 2); x.fill();
-  x.fillStyle = '#2bb673'; x.beginPath(); x.arc(48, 48, 38, 0, Math.PI * 2); x.fill();
-  x.fillStyle = '#ffffff'; x.beginPath(); x.arc(48, 48, 30, 0, Math.PI * 2); x.fill();
-  x.strokeStyle = '#1d6b45'; x.lineWidth = 7; x.lineCap = 'round';
-  x.beginPath(); x.moveTo(48, 48); x.lineTo(48, 26); x.moveTo(48, 48); x.lineTo(62, 56); x.stroke();
+  x.fillStyle = base; x.fillRect(0, 0, 256, 256);
+  let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 46; i++) {
+    const y0 = r() * 256, amp = 2 + r() * 6, f = 0.01 + r() * 0.03, ph = r() * 6;
+    x.strokeStyle = r() < 0.55 ? dark : light; x.globalAlpha = 0.12 + r() * 0.22; x.lineWidth = 0.8 + r() * 2.2;
+    x.beginPath();
+    for (let px = 0; px <= 256; px += 8) { const py = y0 + Math.sin(px * f + ph) * amp; px ? x.lineTo(px, py) : x.moveTo(px, py); }
+    x.stroke();
+  }
+  x.globalAlpha = 1;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+  return t;
+}
+// Mặt băng: vân tinh thể trắng
+function frostTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 128, 128);
+  g.addColorStop(0, 'rgba(255,255,255,.75)'); g.addColorStop(0.45, 'rgba(255,255,255,.08)'); g.addColorStop(1, 'rgba(255,255,255,.35)');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = 2; x.lineCap = 'round';
+  x.beginPath(); x.moveTo(18, 30); x.lineTo(46, 52); x.lineTo(40, 78); x.moveTo(46, 52); x.lineTo(76, 46); x.stroke();
+  x.lineWidth = 3; x.strokeStyle = 'rgba(255,255,255,.95)';
+  x.beginPath(); x.moveTo(14, 14); x.lineTo(34, 14); x.moveTo(14, 14); x.lineTo(14, 34); x.stroke();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+// Gộp nhiều hình đơn giản thành 1 (dùng cho bông hoa)
+function mergeGeos(list) {
+  const parts = list.map(g => g.index ? g.toNonIndexed() : g);
+  const n = parts.reduce((a, g) => a + g.attributes.position.count, 0);
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let o = 0;
+  for (const g of parts) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  return out;
+}
+function flowerGeos() {
+  const petals = [];
+  for (let i = 0; i < 5; i++) {
+    const p = new THREE.SphereGeometry(0.1, 7, 4); p.scale(1, 0.35, 0.62); p.translate(0.11, 0, 0); p.rotateY(i / 5 * Math.PI * 2);
+    petals.push(p);
+  }
+  const center = new THREE.SphereGeometry(0.065, 7, 5); center.scale(1, 0.6, 1); center.translate(0, 0.025, 0);
+  return { petals: mergeGeos(petals), center };
+}
+
+// Hình vẽ tay (ChatGPT) cho ô đặc biệt
+const texLoader = new THREE.TextureLoader();
+function uiTex(name) { const t = texLoader.load('assets/ui/' + name + '.webp'); t.colorSpace = THREE.SRGBColorSpace; return t; }
 
 const PARTICLE_VS = `
 attribute float aAlpha; attribute float aSize; attribute vec3 aColor;
@@ -186,15 +230,25 @@ export class Scene3D {
     this.faceGeos = config.animals.map((_, i) => this.makeFaceGeo(i, 0.8));
     this.tileGeo = slab(TILE_W, TILE_W, 0.14, TILE_D, BEVEL);
     this.iceGeo = new THREE.BoxGeometry(TILE_W + 0.08, TILE_TOP + 0.12, TILE_W + 0.08);
-    this.iceMat = new THREE.MeshStandardMaterial({ color: '#c9f0ff', transparent: true, opacity: 0.5, roughness: 0.05, metalness: 0.1, emissive: '#6fd0ff', emissiveIntensity: 0.25, depthWrite: false });
+    this.iceMat = new THREE.MeshStandardMaterial({ color: '#8fdcff', transparent: true, opacity: 0.6, roughness: 0.05, metalness: 0.1, emissive: '#4cc3ff', emissiveIntensity: 0.4, depthWrite: false });
+    this.iceEdgeGeo = new THREE.EdgesGeometry(this.iceGeo);
+    this.iceEdgeMat = new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.95 });
+    this.frostGeo = new THREE.PlaneGeometry(TILE_W + 0.06, TILE_W + 0.06); this.frostGeo.rotateX(-Math.PI / 2);
+    this.frostMat = new THREE.MeshBasicMaterial({ map: frostTexture(), transparent: true, depthWrite: false, toneMapped: false });
     this.barGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.62, 6);
     this.ringGeo = new THREE.TorusGeometry(0.44, 0.04, 6, 20);
     this.cageMat = new THREE.MeshStandardMaterial({ color: '#8a5a2b', roughness: 0.6, metalness: 0.2 });
     this.rockGeo = new THREE.DodecahedronGeometry(0.42, 0);
-    this.rockMat = this.mat('#9a9893', { roughness: 0.95 });
+    this.rockMat = new THREE.MeshStandardMaterial({ color: '#a59d92', flatShading: true, roughness: 0.95 });
     this.fogGeo = new THREE.SphereGeometry(0.28, 8, 6);
-    this.fogMat = new THREE.MeshStandardMaterial({ color: '#8d9399', roughness: 1, transparent: true, opacity: 0.92 });
-    this.clockMat = new THREE.SpriteMaterial({ map: clockTexture(), depthTest: true, toneMapped: false });
+    this.fogMat = new THREE.MeshBasicMaterial({ color: '#7f8a94', transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false });
+    this.fogPlane = slab(TILE_W + 0.02, TILE_W + 0.02, 0.14, 0.02, 0.01);
+    this.swirlMat = new THREE.SpriteMaterial({ map: uiTex('cloud'), transparent: true, toneMapped: false });
+    this.woodTop = woodTexture('#e8b676', '#b97a3e', '#ffd9a0');
+    this.woodFrame = woodTexture('#9b5a2c', '#5e3214', '#c07a43');
+    this.clockMat = new THREE.SpriteMaterial({ map: uiTex('clock'), depthTest: true, toneMapped: false });
+    this.rockSprite = new THREE.SpriteMaterial({ map: uiTex('rock'), toneMapped: false });
+    this.dropMat = new THREE.SpriteMaterial({ map: uiTex('drop'), toneMapped: false, transparent: true });
     this.dotTex = softDot();
 
     this.fx = new Points(900, false);
@@ -204,8 +258,13 @@ export class Scene3D {
     this.scene.add(this.camera);
 
     this.buildLights();
+    // Rừng 3D gom vào 1 nhóm: chỉ hiện ở Vườn Thú; màn chào/bản đồ/chơi dùng tranh nền vẽ tay
+    const n0 = this.scene.children.length;
     this.buildWorld();
     this.buildAmbient();
+    this.world = new THREE.Group();
+    for (const o of this.scene.children.slice(n0)) this.world.add(o);
+    this.scene.add(this.world);
     this.zoo = new THREE.Group(); this.scene.add(this.zoo); this.zooAnimals = [];
     this.buildZooYard();
     this.boardGroup = null;
@@ -247,6 +306,7 @@ export class Scene3D {
     }
     this.greyOf(this.fogBase, g); this.scene.fog.color.copy(g).lerp(this.fogBase, t);
     this.appliedColor = t;
+    if (this.onColor) this.onColor(t);
   }
   setColorTarget(t, instant) { this.colorTarget = t; if (instant) { this.color = t; this.applyColor(t); } }
 
@@ -333,8 +393,11 @@ export class Scene3D {
     this.instanced(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.95 }),
       rocks.map(([x, z]) => ({ p: new THREE.Vector3(x, -0.5, z), s: 0.3 + rnd() * 0.4, c: '#a7a39a', r: rnd() * 3 })));
     const petals = ['#ff6fa8', '#ffd23f', '#ffffff', '#b26bff', '#ff8a3d', '#5ec8ff'];
-    this.instanced(new THREE.IcosahedronGeometry(0.18, 0), new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.6, emissive: '#331a22', emissiveIntensity: 0.2 }),
-      flowers.map(([x, z]) => ({ p: new THREE.Vector3(x, -0.45, z), s: 0.8 + rnd() * 0.7, c: petals[rnd() * petals.length | 0], r: rnd() * 3, th: rnd() * 0.85 })), { bloom: true });
+    // Bông hoa thật: 5 cánh + nhuỵ vàng, nở dần khi khu rừng hồi màu
+    const fg = flowerGeos();
+    const fItems = flowers.map(([x, z]) => ({ p: new THREE.Vector3(x, -0.5, z), s: 1 + rnd() * 0.8, c: petals[rnd() * petals.length | 0], r: rnd() * 3, th: rnd() * 0.85 }));
+    this.instanced(fg.petals, new THREE.MeshStandardMaterial({ roughness: 0.55 }), fItems, { bloom: true });
+    this.instanced(fg.center, new THREE.MeshStandardMaterial({ roughness: 0.5 }), fItems.map(it => ({ ...it, c: it.c === '#ffd23f' ? '#ff8a3d' : '#ffd23f' })), { bloom: true });
 
     const pond = new THREE.Mesh(new THREE.CircleGeometry(2.2, 28), this.mat('#4fb6e8', { flatShading: false, roughness: 0.15, metalness: 0.1 }));
     pond.rotation.x = -Math.PI / 2; pond.position.set(-9.5, -0.59, -6); pond.scale.set(1.4, 1, 1);
@@ -466,7 +529,9 @@ export class Scene3D {
   setMode(mode) {
     this.mode = mode;
     if (this.boardGroup) this.boardGroup.visible = mode === 'game';
-    this.zoo.visible = mode !== 'game';
+    const painted = mode !== 'zoo';
+    this.zoo.visible = !painted; this.world.visible = !painted;
+    if (this.onMode) this.onMode(painted);
     this.fitCamera();
   }
   setInsets(top, bottom) { this.insets = { top, bottom }; this.fitCamera(); }
@@ -523,7 +588,7 @@ export class Scene3D {
       cam.setViewOffset(w, h, 0, (this.insets.bottom - this.insets.top) / 2, w, h);
       this.scene.fog.near = d * 0.95; this.scene.fog.far = d * 2.6;
     }
-    if (this.mode !== 'zoo') { cam.fov = 36; this.scene.fog.near = 22; this.scene.fog.far = 52; }
+    if (this.mode !== 'zoo') { cam.fov = this.mode === 'menu' && cam.aspect < 0.95 ? 48 : 36; this.scene.fog.near = 22; this.scene.fog.far = 52; }
     this.pxScale = h * this.renderer.getPixelRatio() / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)));
     for (const p of [this.fx, this.glow, this.greyWind, this.fireflies]) if (p) p.mat.uniforms.uScale.value = this.pxScale;
     cam.updateProjectionMatrix();
@@ -547,7 +612,10 @@ export class Scene3D {
       board.gravity === 'left' ? 0.035 : board.gravity === 'right' ? -0.035 : 0);
     g.rotation.copy(this.tiltBase);
     const W = this.C * S + 0.55, H = this.R * S + 0.55;
-    this.boardMats = [this.mat('#f3c98b'), this.mat('#a8693a')];
+    // Bàn gỗ luôn giữ màu ấm (không bị Gió Xám khử màu) để ô thú nổi bật
+    const topTex = this.woodTop.clone(); topTex.needsUpdate = true; topTex.repeat.set(W / 4, H / 4);
+    const frTex = this.woodFrame.clone(); frTex.needsUpdate = true; frTex.repeat.set((W + 0.5) / 3, (H + 0.5) / 3);
+    this.boardMats = [new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.7 }), new THREE.MeshStandardMaterial({ map: frTex, roughness: 0.6 })];
     const top = new THREE.Mesh(slab(W, H, 0.4, 0.22, 0.06), this.boardMats[0]);
     top.position.y = -0.34; top.receiveShadow = true;
     const frame = new THREE.Mesh(slab(W + 0.5, H + 0.5, 0.6, 0.3, 0.08), this.boardMats[1]);
@@ -584,12 +652,12 @@ export class Scene3D {
     this.cellPos(t.r, t.c, grp.position);
     const v = { tile: t, group: grp, lift: 0, liftTarget: 0, hint: false };
     if (t.stone) {
-      const rock = new THREE.Mesh(this.rockGeo, this.rockMat);
-      rock.position.y = 0.25; rock.rotation.set(Math.random(), Math.random() * 3, 0); rock.scale.set(1, 0.85, 1);
-      rock.castShadow = true; grp.add(rock); v.rock = rock;
+      const rock = new THREE.Sprite(this.rockSprite);
+      rock.scale.setScalar(1.0); rock.position.y = 0.42;
+      grp.add(rock); v.rock = rock;
     } else {
-      const capM = new THREE.MeshStandardMaterial({ color: '#fff8ea', roughness: 0.45 });
-      const sideM = new THREE.MeshStandardMaterial({ color: '#efd5a8', roughness: 0.55 });
+      const capM = new THREE.MeshStandardMaterial({ color: '#fffaf0', roughness: 0.4 });
+      const sideM = new THREE.MeshStandardMaterial({ color: '#e7bf86', roughness: 0.5 });
       const body = new THREE.Mesh(this.tileGeo, [capM, sideM]);
       body.castShadow = true; body.receiveShadow = true;
       const face = new THREE.Mesh(this.faceGeos[t.type], this.faceMat);
@@ -610,6 +678,8 @@ export class Scene3D {
   }
   addIce(v) {
     const ice = new THREE.Mesh(this.iceGeo, this.iceMat); ice.position.y = TILE_TOP / 2 + 0.03; ice.renderOrder = 2;
+    ice.add(new THREE.LineSegments(this.iceEdgeGeo, this.iceEdgeMat));
+    const frost = new THREE.Mesh(this.frostGeo, this.frostMat); frost.position.y = (TILE_TOP + 0.12) / 2 + 0.003; frost.renderOrder = 3; ice.add(frost);
     v.group.add(ice); v.ice = ice;
   }
   addCage(v) {
@@ -623,10 +693,12 @@ export class Scene3D {
     v.group.add(cage); v.cage = cage;
   }
   addFog(v, instant) {
+    // Lớp phủ xám mờ (vẫn thấy con thú) + đám mây xoáy nhỏ ở góc
     const fog = new THREE.Group();
-    const pts = [[0, 0, 0, 1.25], [-0.2, 0.05, 0.12, 0.9], [0.22, 0.02, -0.1, 0.95], [0.1, 0.16, 0.18, 0.8], [-0.12, 0.12, -0.2, 0.85]];
-    for (const [x, y, z, s] of pts) { const m = new THREE.Mesh(this.fogGeo, this.fogMat); m.position.set(x, y, z); m.scale.setScalar(s); fog.add(m); }
-    fog.position.y = TILE_TOP + 0.15;
+    const veil = new THREE.Mesh(this.fogPlane, this.fogMat); veil.renderOrder = 2; fog.add(veil);
+    const sw = new THREE.Sprite(this.swirlMat); sw.scale.setScalar(0.52); sw.position.set(0.24, 0.3, -0.26); sw.renderOrder = 4; fog.add(sw);
+    fog.userData.swirl = sw;
+    fog.position.y = TILE_TOP + 0.01;
     v.group.add(fog); v.fog = fog;
     if (!instant) { fog.scale.setScalar(0.01); this.tween(450, k => fog.scale.setScalar(0.01 + easeBack(k) * 0.99)); }
   }
@@ -635,7 +707,8 @@ export class Scene3D {
     for (const v of this.views.values()) if (v.mats) v.mats.forEach(m => m.dispose());
     this.colorables = this.colorables.filter(c => !this.boardMats || !this.boardMats.includes(c.m));
     this.scene.remove(this.boardGroup);
-    this.boardGroup.traverse(o => { if (o.geometry && ![this.tileGeo, this.iceGeo, this.barGeo, this.ringGeo, this.rockGeo, this.fogGeo, ...this.faceGeos].includes(o.geometry)) o.geometry.dispose(); });
+    this.boardGroup.traverse(o => { if (o.geometry && ![this.tileGeo, this.iceGeo, this.iceEdgeGeo, this.frostGeo, this.fogPlane, this.barGeo, this.ringGeo, this.rockGeo, this.fogGeo, ...this.faceGeos].includes(o.geometry)) o.geometry.dispose(); });
+    if (this.boardMats) this.boardMats.forEach(m => { m.map && m.map.dispose(); m.dispose(); });
     this.boardGroup = null; this.views.clear();
   }
 
@@ -781,6 +854,8 @@ export class Scene3D {
     const v = this.views.get(t.id); if (!v) return;
     const wp = v.group.position.clone().applyEuler(this.boardGroup.rotation); wp.y += 1.2;
     const water = new THREE.Color('#7fd3ff');
+    const drop = new THREE.Sprite(this.dropMat); drop.scale.setScalar(0.6); drop.renderOrder = 9; this.scene.add(drop);
+    this.tween(260, k => { drop.position.set(wp.x, wp.y + 1.8 * (1 - k * k) - 0.6, wp.z); drop.material.opacity = 1; }, () => this.scene.remove(drop));
     for (let i = 0; i < 30; i++) this.glow.emit(wp, new THREE.Vector3((Math.random() - 0.5) * 2, -1 - Math.random() * 3, (Math.random() - 0.5) * 2), water, 0.35, 0.6, 6);
   }
   removeClock(t) { const v = this.views.get(t.id); if (v && v.clock) { v.group.remove(v.clock); v.clock = null; } }
@@ -908,10 +983,11 @@ export class Scene3D {
       if (v.hint) { const k = 0.25 + 0.25 * Math.sin(time * 7); for (const m of v.mats) { m.emissive.set('#3ddc97'); m.emissiveIntensity = k; } }
     }
     this.fx.update(dt); this.glow.update(dt); this.confetti.update(dt);
+    this.swirlMat.rotation = Math.sin(time * 2.2) * 0.12;
     this.updateAmbient(dt, time);
     if (this.zoo.visible) this.updateZoo(dt);
     if (this.mode === 'menu') {
-      const a = time * 0.06, d = this.camera.aspect < 1 ? 26 : 19;
+      const a = time * 0.06, d = this.camera.aspect < 1 ? 22 : 19;
       this.camera.position.set(Math.sin(a) * d * 0.5, d * 0.72, Math.cos(a) * d * 0.62);
       this.camera.lookAt(0, 0, 0);
     }

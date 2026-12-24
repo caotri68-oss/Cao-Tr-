@@ -72,10 +72,19 @@ function closeModal() { $('modal').hidden = true; $('modalCard').innerHTML = '';
 const fmt = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// Tranh nền vẽ tay: xám dần → rực rỡ theo tiến trình (dùng 1 hình + bộ lọc)
+const bgEl = document.getElementById('bg');
+function hookBackground() {
+  scene.onMode = painted => bgEl.classList.toggle('off', !painted);
+  scene.onColor = t => { bgEl.style.filter = `grayscale(${((1 - t) * 0.9).toFixed(3)}) brightness(${(0.9 + 0.1 * t).toFixed(3)})`; };
+}
+
 function applyTexts() {
   const name = CONFIG.name[getLang()];
   const [a, b] = name.split(/ (?=3D$)/);
-  $('logo').innerHTML = esc(a) + (b ? ' <span>' + esc(b) + '</span>' : '');
+  $('logo').innerHTML = getLang() === 'vi'
+    ? `<img src="assets/ui/logo.webp" alt="${esc(name)}">`
+    : esc(a) + (b ? ' <span>' + esc(b) + '</span>' : '');
   document.title = name;
   $('tagline').textContent = CONFIG.tagline[getLang()];
   $('bPlay').textContent = save.stars.some(s => s > 0) ? t('continue') : t('play');
@@ -114,6 +123,7 @@ async function boot() {
     const { Scene3D } = await import('./scene.js');
     scene = new Scene3D($('gl'), img, CONFIG, resolveQuality());
   } catch (e) { console.error(e); fatal(t('noWebgl')); return; }
+  hookBackground(); scene.onColor(scene.appliedColor ?? 0.6);
   let slow = 0;
   scene.onFps = fps => {
     if (save.quality !== 'auto' || screen !== 'scrGame') return;
@@ -134,7 +144,7 @@ function fatal(msg) { $('loading').hidden = true; $('fatalMsg').textContent = ms
 function showTitle() {
   game = null; closeModal(); show('scrTitle'); applyTexts();
   scene.setMode('menu'); scene.setZooAnimals(rescued());
-  scene.setColorTarget(0.35 + regionProgress() * 0.65);
+  scene.setColorTarget(0.6 + regionProgress() * 0.4);
 }
 
 function showStory(then) {
@@ -157,7 +167,7 @@ function showStory(then) {
 function showMap() {
   game = null; closeModal(); show('scrMap');
   scene.setMode('menu'); scene.setZooAnimals(rescued());
-  scene.setColorTarget(0.35 + regionProgress() * 0.65);
+  scene.setColorTarget(0.6 + regionProgress() * 0.4);
   $('regionName').textContent = REGION.name[getLang()];
   const total = save.stars.reduce((a, b) => a + (b || 0), 0);
   $('starTotal').innerHTML = ICON.star(GOLD) + `${total}/${LEVELS.length * 3}`;
@@ -187,7 +197,7 @@ function showZoo() {
   const list = rescued();
   scene.setMode('zoo'); scene.setZooAnimals(list);
   requestAnimationFrame(zooInsets);
-  scene.setColorTarget(0.35 + regionProgress() * 0.65);
+  scene.setColorTarget(0.6 + regionProgress() * 0.4);
   $('zooCount').textContent = t('zooCount', { a: list.length, b: CONFIG.animals.length });
   $('zooHint').textContent = list.length ? t('zooHint') : t('zooEmpty');
 }
@@ -213,7 +223,7 @@ function startLevel(li) {
   };
   show('scrGame');
   scene.buildBoard(game.board);
-  scene.setColorTarget(0.03, true);
+  scene.setColorTarget(0.15, true);
   renderHud(); renderSkills();
   requestAnimationFrame(() => scene.setInsets($('hudTop').offsetHeight + 6, $('hudBottom').offsetHeight + 8));
   if (def.gravity && def.gravity !== 'none') setTimeout(() => toast(t('gravity_' + def.gravity), 2200), 400);
@@ -224,7 +234,8 @@ function startLevel(li) {
 function showTutorial(key, animal) {
   game.tutorial = true;
   const el = $('tut');
-  el.innerHTML = `${face(animal)}<div><p>${esc(t('tut_' + key))}</p><button class="btn green" type="button" id="bTutOk">${t('ok')}</button></div>`;
+  const ico = { ice: 'ice', stone: 'rock', cage: 'cage', clock: 'clock', boss: 'cloud' }[key];
+  el.innerHTML = `${ico ? `<img class="tico" src="assets/ui/${ico}.webp" alt="">` : face(animal)}<div><p>${esc(t('tut_' + key))}</p><button class="btn green" type="button" id="bTutOk">${t('ok')}</button></div>`;
   el.hidden = false;
   $('bTutOk').onclick = () => { el.hidden = true; game.tutorial = false; save.tut[key] = true; persist(); sound.select(); };
 }
@@ -256,7 +267,7 @@ function renderHud() {
   if (g.goal.kind === 'cages') goalHtml = `<span class="chip goal">${t('goalCages', { n: g.cagesTotal })} · <b>${t('cagesLeft', { a: g.cagesTotal - g.board.cagesLeft(), b: g.cagesTotal })}</b></span>`;
   if (g.goal.kind === 'collect') goalHtml = g.goal.items.map(x => `<span class="chip goal">${face(x.type)}<b>${Math.min(x.got, x.need)}/${x.need}</b></span>`).join('');
   if (g.def.boss) goalHtml += `<span class="tag">${t('greyCreep')} ${g.board.greyCount()}/${g.def.boss.max}</span>`;
-  if (g.def.gravity && g.def.gravity !== 'none') goalHtml += `<span class="tag">${t('gravity_' + g.def.gravity)}</span>`;
+  if (g.def.gravity && g.def.gravity !== 'none') goalHtml += `<span class="tag grav">${t('gravity_' + g.def.gravity)}</span>`;
   $('goals').innerHTML = goalHtml;
 }
 
@@ -323,7 +334,7 @@ function doMatch(a, b, path) {
     g.time = Math.min(g.timeMax, g.time + 10 * ev.clocks); sound.clock();
     floater(t('clockBonus', { n: 10 * ev.clocks }), mid.x, mid.y - 40, 'time');
   }
-  if (g.combo >= 2) floater(t('combo', { n: g.combo }), mid.x, mid.y, 'combo');
+  if (g.combo >= 2 && !goalDone()) floater(t('combo', { n: g.combo }), mid.x, mid.y, 'combo');
   setTimeout(() => {
     if (ev.freed.length) { ev.freed.forEach(x => scene.freeCage(x)); sound.free(); }
     if (ev.cleansed.length) { ev.cleansed.forEach(x => scene.cleanse(x)); sound.cleanse(); }
@@ -331,7 +342,7 @@ function doMatch(a, b, path) {
   if (ev.moved.length) setTimeout(() => scene.moveTiles(ev.moved), 230);
   g.energy += 8 + g.combo * 3;
   if (g.energy >= 100) grantEnergy();
-  scene.setColorTarget(0.03 + goalProgress() * 0.85);
+  scene.setColorTarget(0.15 + goalProgress() * 0.8);
   renderHud();
   if (goalDone()) { g.busy = true; setTimeout(win, 520); return; }
   checkDeadlock();
@@ -340,9 +351,10 @@ function doMatch(a, b, path) {
 function grantEnergy() {
   const g = game; g.energy = 0;
   const open = Object.keys(CONFIG.skills).filter(skillUnlocked);
-  if (!open.length) { g.time = Math.min(g.timeMax, g.time + 5); toast(t('clockBonus', { n: 5 })); return; }
+  const quiet = goalDone();
+  if (!open.length) { g.time = Math.min(g.timeMax, g.time + 5); if (!quiet) toast(t('clockBonus', { n: 5 })); return; }
   open.sort((x, y) => g.charges[x] - g.charges[y]);
-  g.charges[open[0]]++; toast(t('energyFull')); sound.free(); renderSkills();
+  g.charges[open[0]]++; if (!quiet) { toast(t('energyFull')); sound.free(); } renderSkills();
 }
 
 function checkDeadlock() {
@@ -388,7 +400,7 @@ function waterOn(tile) {
     else if (tile.cage) { tile.cage = false; scene.freeCage(tile); sound.free(); }
     else if (tile.grey) { tile.grey = false; scene.cleanse(tile); }
     renderSkills(); renderHud();
-    scene.setColorTarget(0.03 + goalProgress() * 0.85);
+    scene.setColorTarget(0.15 + goalProgress() * 0.8);
     if (goalDone()) { g.busy = true; setTimeout(win, 400); } else checkDeadlock();
   }, 380);
 }

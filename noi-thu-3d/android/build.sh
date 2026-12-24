@@ -13,10 +13,11 @@ OUT=build; rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/apk/assets/www" "$OUT/re
 
 # 1. Chép game vào assets/www (chỉ file cần chạy)
 cp ../index.html "$OUT/apk/assets/www/"
-mkdir -p "$OUT/apk/assets/www/js" "$OUT/apk/assets/www/assets/fonts"
+mkdir -p "$OUT/apk/assets/www/js" "$OUT/apk/assets/www/assets/fonts" "$OUT/apk/assets/www/assets/ui"
 cp ../js/*.js ../js/THREE-LICENSE.txt "$OUT/apk/assets/www/js/"
 cp ../assets/animals.webp "$OUT/apk/assets/www/assets/"
 cp ../assets/fonts/* "$OUT/apk/assets/www/assets/fonts/"
+cp ../assets/ui/*.webp "$OUT/apk/assets/www/assets/ui/"
 
 # 2. Biên dịch tài nguyên Android
 "$BT/aapt2" compile --dir res -o "$OUT/res.zip"
