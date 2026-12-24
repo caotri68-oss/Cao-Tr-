@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Nối Thú 3D</title>
+<meta name="claude:search" content="Nối Thú 3D là game nối hình kiểu Pikachu cổ điển (Onet connect) trên bàn gỗ 3D giữa khu rừng. Người chơi chạm hai bạn thú giống nhau để nối với đường gấp khúc tối đa hai lần, trả lại màu cho khu rừng bị Gió Xám hút mất màu và giải cứu thú về vườn thú. Có 15 màn, ô băng, đá, lồng, trọng lực, combo âm nhạc và kỹ năng của thú.">
+<meta name="theme-color" content="#2f8a45">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;700;800&display=swap">
+<style>
+/* Một thế giới màu cố định (rừng nắng), giống nhau ở mọi chế độ sáng/tối. */
+:root{
+  color-scheme:light;
+  --leaf:#2f8a45; --leaf-deep:#1d5e2e; --sun:#ffc83d; --sun-deep:#d88f00;
+  --cream:#fff8ea; --cream-2:#f6e7c8; --bark:#5a3a20; --ink:#2b2118; --berry:#ff5d73; --berry-deep:#c23047;
+  --sky-top:#8fd3ff; --sky-mid:#d9f2ff; --meadow:#bfe5a0; --mint:#3ddc97; --muted:#8a7660;
+  --f-display:"Baloo 2","Trebuchet MS","Arial Rounded MT Bold",system-ui,sans-serif;
+  --f-body:"Nunito",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#cfeefe;color:var(--ink);font:16px/1.45 var(--f-body);-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+button:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+svg{display:block}
+
+#sky{position:fixed;inset:0;background:linear-gradient(180deg,var(--sky-top) 0%,var(--sky-mid) 48%,var(--meadow) 100%);transition:filter .2s linear}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#ui{position:fixed;inset:0;pointer-events:none}
+.screen{position:absolute;inset:0;pointer-events:none}
+.screen > *{pointer-events:auto}
+
+/* Nút kiểu game: dày, có gờ dưới */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 24px;border-radius:18px;
+  font:800 20px/1 var(--f-display);letter-spacing:.01em;color:var(--bark);background:var(--sun);
+  box-shadow:0 5px 0 var(--sun-deep),0 10px 18px rgba(40,30,10,.25);transition:transform .08s}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 var(--sun-deep),0 4px 8px rgba(40,30,10,.25)}
+.btn.green{background:#4cc35e;color:#fff;box-shadow:0 5px 0 var(--leaf-deep),0 10px 18px rgba(20,50,20,.25)}
+.btn.green:active{box-shadow:0 2px 0 var(--leaf-deep)}
+.btn.cream{background:var(--cream);box-shadow:0 5px 0 var(--cream-2),0 10px 18px rgba(40,30,10,.2)}
+.btn.cream:active{box-shadow:0 2px 0 var(--cream-2)}
+.btn svg{width:22px;height:22px;fill:currentColor}
+.round{width:52px;height:52px;padding:0;border-radius:50%}
+
+.card{background:var(--cream);border:3px solid #fff;border-radius:26px;box-shadow:0 14px 40px rgba(30,40,20,.35);color:var(--ink)}
+
+/* ---------- Màn chào ---------- */
+#scrTitle{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:14px;padding:0 16px calc(28px + var(--safe-b))}
+.logo{font:800 clamp(52px,15vw,92px)/.9 var(--f-display);color:#fff;text-align:center;margin:0;
+  text-shadow:0 4px 0 var(--leaf-deep),0 -2px 0 var(--leaf-deep),3px 0 0 var(--leaf-deep),-3px 0 0 var(--leaf-deep),0 10px 24px rgba(0,40,10,.4)}
+.logo span{color:var(--sun)}
+.tagline{font:700 18px/1.3 var(--f-body);color:#fff;text-shadow:0 2px 6px rgba(0,40,10,.55);margin:0 0 10px;text-align:center}
+.title-btns{display:flex;flex-direction:column;gap:14px;width:min(320px,100%)}
+.title-row{display:flex;gap:12px}
+.title-row .btn{flex:1}
+.loading{font:700 15px var(--f-body);color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.4)}
+
+/* ---------- Câu chuyện ---------- */
+#scrStory{display:flex;align-items:flex-end;justify-content:center;padding:0 16px calc(24px + var(--safe-b));background:linear-gradient(180deg,rgba(40,44,48,0) 40%,rgba(30,34,38,.55))}
+#scrStory .card{width:min(460px,100%);padding:22px 22px 18px;display:flex;flex-direction:column;gap:14px}
+#storyText{font:700 20px/1.4 var(--f-body);margin:0;min-height:5.6em;text-wrap:balance}
+.dots{display:flex;gap:6px}
+.dots i{width:9px;height:9px;border-radius:50%;background:var(--cream-2)}
+.dots i.on{background:var(--leaf);width:22px;border-radius:6px}
+.story-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.link{font:800 16px var(--f-body);color:var(--muted);padding:10px 6px}
+
+/* ---------- Bản đồ ---------- */
+#scrMap{display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:12px;padding:calc(10px + var(--safe-t)) 16px 10px}
+.bar h2{flex:1;margin:0;font:800 26px/1.05 var(--f-display);color:#fff;text-shadow:0 2px 0 var(--leaf-deep),0 4px 12px rgba(0,40,10,.4)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px 6px 8px;border-radius:999px;background:rgba(255,248,234,.94);font:800 16px var(--f-display);color:var(--bark);box-shadow:0 3px 0 rgba(0,0,0,.12)}
+.pill svg{width:20px;height:20px}
+#mapScroll{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:8px 16px calc(40px + var(--safe-b));
+  mask-image:linear-gradient(180deg,transparent 0,#000 24px,#000 calc(100% - 30px),transparent)}
+#mapPath{position:relative;width:min(420px,100%);margin:0 auto}
+#mapPath svg.trail{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.node{position:absolute;width:84px;margin-left:-42px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.node .disc{width:78px;height:78px;border-radius:50%;background:var(--cream);border:4px solid #fff;box-shadow:0 5px 0 var(--cream-2),0 10px 20px rgba(0,30,10,.3);
+  display:grid;place-items:center;position:relative;overflow:hidden}
+.node .num{font:800 30px/1 var(--f-display);color:var(--bark)}
+.node .face{width:62px;height:62px}
+.node.locked .disc{background:#d9dcd6;box-shadow:0 5px 0 #b9bdb5}
+.node.locked .num{color:#8c938a}
+.node.locked .lock{position:absolute;right:2px;bottom:2px;width:24px;height:24px;fill:#7c837a}
+.node.current .disc{background:var(--sun);box-shadow:0 5px 0 var(--sun-deep),0 0 0 8px rgba(255,200,61,.35);animation:pulse 1.3s ease-in-out infinite}
+.node .stars{display:flex;gap:1px;height:20px}
+.node .stars svg{width:20px;height:20px}
+.node .boss{position:absolute;top:-10px;font:800 13px var(--f-display);background:var(--berry);color:#fff;padding:1px 8px;border-radius:9px}
+@keyframes pulse{50%{transform:scale(1.07)}}
+
+/* ---------- Trong màn chơi ---------- */
+#scrGame .hud-top{position:absolute;left:0;right:0;top:0;padding:calc(8px + var(--safe-t)) 12px 6px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+#scrGame .hud-top > *{pointer-events:auto}
+.row{display:flex;align-items:center;gap:10px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 12px 0 6px;border-radius:14px;background:rgba(255,248,234,.95);
+  font:800 17px/1 var(--f-display);color:var(--bark);box-shadow:0 3px 0 rgba(0,0,0,.14);white-space:nowrap}
+.chip .face{width:32px;height:32px}
+.chip.score{margin-left:auto;font-variant-numeric:tabular-nums;padding:0 12px}
+.chip.goal{padding:0 12px;font-size:15px;gap:8px}
+.chip.goal .face{width:26px;height:26px}
+.chip.goal b{font-variant-numeric:tabular-nums}
+.icon-btn{width:44px;height:44px;border-radius:14px;background:rgba(255,248,234,.95);display:grid;place-items:center;box-shadow:0 3px 0 rgba(0,0,0,.14)}
+.icon-btn svg{width:22px;height:22px;fill:var(--bark)}
+.timer{flex:1;height:16px;border-radius:9px;background:rgba(40,30,20,.28);overflow:hidden;box-shadow:inset 0 2px 3px rgba(0,0,0,.25)}
+.timer i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#6ee27a,#2fb54a);border-radius:9px;transform-origin:left;transition:background .3s}
+.timer.low i{background:linear-gradient(90deg,#ff8a7a,var(--berry))}
+.time-txt{font:800 17px var(--f-display);color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35);font-variant-numeric:tabular-nums;min-width:3.2em;text-align:right}
+.goals{display:flex;gap:8px;flex-wrap:wrap}
+.tag{font:800 13px var(--f-body);color:#fff;background:rgba(29,94,46,.85);padding:4px 10px;border-radius:9px}
+
+#scrGame .hud-bottom{position:absolute;left:0;right:0;bottom:0;padding:6px 12px calc(10px + var(--safe-b));display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+#scrGame .hud-bottom > *{pointer-events:auto}
+.energy{width:min(360px,100%);height:8px;border-radius:5px;background:rgba(40,30,20,.25);overflow:hidden}
+.energy i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffe27a,var(--sun));transition:width .3s}
+.skills{display:flex;gap:10px;align-items:flex-end}
+.skill{position:relative;width:64px;height:64px;border-radius:20px;background:var(--cream);box-shadow:0 5px 0 var(--cream-2),0 8px 16px rgba(0,0,0,.25);display:grid;place-items:center}
+.skill .face{width:50px;height:50px}
+.skill .badge{position:absolute;top:-6px;right:-6px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:var(--berry);color:#fff;font:800 14px/24px var(--f-display);text-align:center;box-shadow:0 2px 0 var(--berry-deep)}
+.skill:disabled{filter:grayscale(1);opacity:.6}
+.skill.locked .face{filter:grayscale(1) brightness(.6);opacity:.5}
+.skill.locked .badge{background:#8c938a;box-shadow:none}
+.skill.armed{background:#d6f3ff;box-shadow:0 5px 0 #8fd0f0,0 0 0 4px #5ec8ff}
+.skill:active:not(:disabled){transform:translateY(3px);box-shadow:0 2px 0 var(--cream-2)}
+.skill.shuffle svg{width:30px;height:30px;fill:var(--bark)}
+
+/* ---------- Vườn thú ---------- */
+#scrZoo .bar{background:linear-gradient(180deg,rgba(29,94,46,.35),transparent)}
+#zooHint{position:absolute;left:50%;bottom:calc(22px + var(--safe-b));transform:translateX(-50%);width:min(420px,calc(100% - 32px));text-align:center;padding:12px 16px;font:700 16px var(--f-body)}
+
+/* ---------- Hộp thoại ---------- */
+#modal{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(20,40,25,.45);pointer-events:auto;animation:fade .2s}
+#modal .card{width:min(420px,100%);max-height:calc(100% - 20px);overflow-y:auto;padding:24px 22px 20px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;animation:pop .35s cubic-bezier(.3,1.5,.5,1)}
+#modal h3{margin:0;font:800 32px/1.05 var(--f-display);color:var(--leaf-deep);text-wrap:balance}
+#modal p{margin:0;font:600 16px/1.45 var(--f-body);color:var(--ink);text-wrap:pretty}
+#modal .sub{color:var(--muted);font-size:15px}
+#modal .btns{display:flex;flex-direction:column;gap:12px;width:100%;margin-top:6px}
+#modal .btns .btn{width:100%}
+.bigface{width:132px;height:132px;animation:hop 1s ease-in-out infinite}
+@keyframes hop{0%,100%{transform:translateY(0) scale(1,1)}40%{transform:translateY(-16px) scale(.96,1.05)}55%{transform:translateY(0) scale(1.06,.94)}}
+.starrow{display:flex;gap:6px;justify-content:center}
+.starrow svg{width:56px;height:56px;opacity:0;transform:scale(.3)}
+.starrow svg.on{animation:starIn .45s cubic-bezier(.3,1.6,.5,1) forwards}
+.starrow svg.off{animation:starIn .3s forwards;filter:grayscale(1) opacity(.35)}
+@keyframes starIn{to{opacity:1;transform:scale(1)}}
+.unlock{display:flex;align-items:center;gap:10px;background:#e6f8e9;border:2px dashed #7ccf8a;border-radius:16px;padding:8px 12px;text-align:left;width:100%}
+.unlock .face{width:46px;height:46px;flex:none}
+.unlock b{display:block;font:800 17px var(--f-display);color:var(--leaf-deep)}
+.unlock span{font:600 14px var(--f-body)}
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:6px 0;border-bottom:1px solid var(--cream-2);font:800 17px var(--f-body)}
+.seg{display:flex;background:var(--cream-2);border-radius:12px;padding:3px}
+.seg button{min-height:40px;padding:0 12px;border-radius:9px;font:800 15px var(--f-body);color:var(--muted)}
+.seg button.on{background:#fff;color:var(--bark);box-shadow:0 2px 0 rgba(0,0,0,.1)}
+.danger{color:var(--berry-deep)!important}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{transform:scale(.8);opacity:0}}
+
+/* ---------- Hướng dẫn, thông báo, chữ bay ---------- */
+#tut{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(140px + var(--safe-b));width:min(440px,calc(100% - 32px));padding:16px 16px 14px;display:flex;gap:12px;align-items:flex-start;pointer-events:auto;animation:pop .3s}
+#tut .face{width:56px;height:56px;flex:none}
+#tut p{margin:0 0 10px;font:700 16px/1.4 var(--f-body)}
+#tut .btn{min-height:44px;font-size:18px;padding:0 18px}
+#toast{position:absolute;left:50%;top:calc(110px + var(--safe-t));transform:translateX(-50%);max-width:calc(100% - 32px);padding:10px 18px;border-radius:16px;
+  background:rgba(43,33,24,.88);color:#fff;font:800 16px var(--f-body);text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
+#toast.on{opacity:1}
+#floaters{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.float{position:absolute;transform:translate(-50%,-50%);font:800 26px/1 var(--f-display);color:#fff;white-space:nowrap;
+  text-shadow:0 3px 0 var(--leaf-deep),0 0 10px rgba(0,0,0,.35);animation:rise .95s ease-out forwards}
+.float.combo{font-size:34px;color:var(--sun);text-shadow:0 3px 0 var(--sun-deep),0 0 14px rgba(0,0,0,.4)}
+.float.time{color:#d6ffe0}
+@keyframes rise{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}15%{opacity:1;transform:translate(-50%,-60%) scale(1.1)}100%{opacity:0;transform:translate(-50%,-180%) scale(1)}}
+
+/* Hình thú lấy từ ảnh lưới 6×4 */
+.face{background-image:url(assets/animals.webp);background-size:600% 400%;background-repeat:no-repeat;display:inline-block}
+
+#fatal{position:absolute;inset:0;display:grid;place-items:center;padding:16px;pointer-events:auto}
+#fatal .card{max-width:420px;padding:24px;text-align:center;font:700 17px/1.45 var(--f-body)}
+
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
+@media (min-width:900px){.logo{font-size:96px}}
+</style>
+</head>
+<body>
+<div id="sky"></div>
+<canvas id="gl"></canvas>
+<div id="ui">
+  <section id="scrTitle" class="screen">
+    <h1 class="logo" id="logo">Nối Thú <span>3D</span></h1>
+    <p class="tagline" id="tagline"></p>
+    <div class="title-btns" id="titleBtns" hidden>
+      <button class="btn green" id="bPlay" type="button"></button>
+      <div class="title-row">
+        <button class="btn cream" id="bZoo" type="button"></button>
+        <button class="btn cream round" id="bSettings" type="button" aria-label="Cài đặt"></button>
+      </div>
+    </div>
+    <div class="loading" id="loading">Đang tải… 0%</div>
+  </section>
+
+  <section id="scrStory" class="screen" hidden>
+    <div class="card">
+      <div class="dots" id="storyDots"></div>
+      <p id="storyText"></p>
+      <div class="story-row">
+        <button class="link" id="bStorySkip" type="button"></button>
+        <button class="btn green" id="bStoryNext" type="button"></button>
+      </div>
+    </div>
+  </section>
+
+  <section id="scrMap" class="screen" hidden>
+    <div class="bar">
+      <button class="icon-btn" id="bMapBack" type="button" aria-label="Quay lại"></button>
+      <h2 id="regionName"></h2>
+      <span class="pill" id="starTotal"></span>
+    </div>
+    <div id="mapScroll"><div id="mapPath"></div></div>
+  </section>
+
+  <section id="scrGame" class="screen" hidden>
+    <div class="hud-top" id="hudTop">
+      <div class="row">
+        <button class="icon-btn" id="bPause" type="button" aria-label="Tạm dừng"></button>
+        <span class="chip" id="lvChip"></span>
+        <span class="chip score" id="scoreChip">0</span>
+      </div>
+      <div class="row">
+        <div class="timer" id="timer"><i id="timerBar"></i></div>
+        <span class="time-txt" id="timeTxt">0:00</span>
+      </div>
+      <div class="goals" id="goals"></div>
+    </div>
+    <div class="hud-bottom" id="hudBottom">
+      <div class="energy" title="Năng lượng"><i id="energyBar"></i></div>
+      <div class="skills" id="skills"></div>
+    </div>
+    <div class="card" id="tut" hidden></div>
+  </section>
+
+  <section id="scrZoo" class="screen" hidden>
+    <div class="bar">
+      <button class="icon-btn" id="bZooBack" type="button" aria-label="Quay lại"></button>
+      <h2 id="zooTitle"></h2>
+      <span class="pill" id="zooCount"></span>
+    </div>
+    <div class="card" id="zooHint"></div>
+  </section>
+
+  <div id="floaters"></div>
+  <div id="toast"></div>
+  <div id="modal" hidden><div class="card" id="modalCard"></div></div>
+  <div id="fatal" hidden><div class="card" id="fatalMsg"></div></div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
