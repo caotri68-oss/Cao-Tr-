@@ -523,6 +523,22 @@ function bindInput() {
   setInterval(() => { if (!scene) return; const s = 0.15 + scene.color * 0.85; if (Math.abs(s - lastSat) > 0.01) { lastSat = s; $('sky').style.filter = `saturate(${s.toFixed(2)}) brightness(${(0.92 + scene.color * 0.08).toFixed(2)})`; } }, 120);
 }
 
+// ---------- cầu nối với vỏ app Android ----------
+// Vỏ APK gọi các hàm này khi app bị đưa xuống nền, quay lại, hoặc bấm nút Back.
+window.__appPause = () => { sound.suspend(); if (game && !game.over && screen === 'scrGame') pauseGame(); };
+window.__appResume = () => { sound.resume(); };
+window.__appBack = () => {
+  if (!$('fatal').hidden) return false;
+  if (!$('modal').hidden) {
+    if (game && game.paused && !game.over) { closeModal(); game.paused = false; return true; }
+    if (game && game.over) { showMap(); return true; }
+    closeModal(); return true;
+  }
+  if (screen === 'scrGame') { pauseGame(); return true; }
+  if (screen === 'scrMap' || screen === 'scrZoo' || screen === 'scrStory') { showTitle(); return true; }
+  return false; // đang ở màn chào → cho app thoát
+};
+
 // ---------- công cụ kiểm thử tự động (chỉ khi mở với #test) ----------
 if (isTest) {
   window.__nt = {

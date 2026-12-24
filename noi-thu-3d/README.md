@@ -92,3 +92,19 @@ tests/              kiểm tra luật chơi
 ## Lưu tiến trình
 
 Tiến trình (sao, kỷ lục, thú đã cứu, cài đặt) lưu trong `localStorage` của trình duyệt, khoá `noithu3d-save-v1`. Xoá dữ liệu trình duyệt sẽ mất tiến trình.
+
+## Bản APK Android
+
+File cài sẵn: `dist/noi-thu-3d-1.0.apk` (chơi offline, không xin quyền nào).
+
+Vỏ app nằm trong `android/` (một WebView nhỏ, tự viết, không dùng thư viện ngoài). Build lại sau khi sửa game:
+
+```bash
+ANDROID_HOME=/opt/android-sdk noi-thu-3d/android/build.sh
+```
+
+Cần JDK 17+ và Android SDK gồm `platforms;android-34`, `build-tools;34.0.0`.
+
+**Chìa khoá ký app** (`android/ky-app/noithu3d.jks` + `mat-khau.txt`) không được đưa lên GitHub. Phải giữ lại đúng chìa khoá này: mất nó thì điện thoại không cho cài bản cập nhật đè lên bản cũ (phải gỡ ra, mất tiến trình) và không lên được Google Play với cùng app.
+
+Khi ra bản mới: tăng `android:versionCode` (1 → 2 …) và `android:versionName` trong `android/AndroidManifest.xml`.
