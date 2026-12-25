@@ -548,7 +548,7 @@ export class Scene3D {
       if (a.jump > 0) a.jump = Math.max(0, a.jump - dt * 1.6);
       const jy = Math.sin(a.jump * Math.PI) * 1.6;
       const squash = 1 + (moving ? Math.sin(a.hop * 2) * 0.04 : Math.sin(performance.now() / 400 + a.idx) * 0.03);
-      a.sprite.position.set(a.pos.x, 0.05 + 0.74 + hopY + jy, a.pos.z);
+      a.sprite.position.set(a.pos.x, 0.12 + hopY + jy, a.pos.z);
       a.sprite.scale.set(1.5 / squash, 1.5 * squash, 1);
       a.shadow.position.set(a.pos.x, -0.57, a.pos.z);
       a.shadow.scale.setScalar(1 - (hopY + jy) * 0.25);
@@ -616,14 +616,14 @@ export class Scene3D {
       // Màn hình dọc: xoay máy quay nhìn dọc theo trục dài của vườn và mở góc nhìn rộng hơn.
       const portrait = cam.aspect < 0.95;
       cam.fov = portrait ? 50 : 40;
-      // Máy quay nghiêng ~37° so với mặt đất (tilt tính từ phương thẳng đứng) cho cảm giác 3D có chiều sâu
-      const halfW = portrait ? 6.0 : 7.5, halfD = portrait ? 7.4 : 6.1, tilt = portrait ? 0.92 : 0.95;
+      // Máy quay nghiêng ~25° so với mặt đất (tilt tính từ phương thẳng đứng) cho cảm giác 3D có chiều sâu
+      const halfW = portrait ? 6.0 : 7.5, halfD = portrait ? 7.4 : 6.1, tilt = portrait ? 1.13 : 1.12;
       const usable = Math.max(0.45, (h - this.insets.top - this.insets.bottom) / h);
       const vf = THREE.MathUtils.degToRad(cam.fov);
       const hf = 2 * Math.atan(Math.tan(vf / 2) * cam.aspect);
       const needH = halfW / Math.tan(hf / 2) + halfD * Math.sin(tilt) * 0.3;
       const needV = (halfD * Math.cos(tilt) + 1.6) / Math.tan(vf / 2) / usable * 1.02;
-      const d = Math.max(needH, needV);
+      const d = Math.max(needH, needV) * 0.9;
       if (portrait) cam.position.set(d * Math.sin(tilt), d * Math.cos(tilt), 0);
       else cam.position.set(0, d * Math.cos(tilt), d * Math.sin(tilt));
       cam.lookAt(portrait ? 0.3 : 0, 0, portrait ? 0 : 0.3);

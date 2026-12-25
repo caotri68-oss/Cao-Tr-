@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
         hideBars();
 
         if (state != null) web.restoreState(state);
-        else web.loadUrl(START);
+        else { web.clearCache(true); web.loadUrl(START); }
     }
 
     private void hideBars() {
