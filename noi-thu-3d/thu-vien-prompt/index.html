@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thư viện prompt Nối Thú 3D</title>
+<meta name="claude:search" content="Thư viện câu lệnh vẽ hình cho game Nối Thú 3D: mỗi thẻ có mã hình, hình mẫu cần đính kèm và nút Chép để dán vào ChatGPT. Có lọc theo chặng, đánh dấu hình đã vẽ xong và thanh tiến độ. Giao diện tươi sáng kiểu game hoạt hình.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eaf6ff,#0f2233);--card:light-dark(#fff,#16314a);--ink:light-dark(#173042,#eaf4fb);--mut:light-dark(#5b7487,#9fb8ca);--sun:#ffc531;--wood:#b86b2b;--leaf:#3aa655;--line:light-dark(#d4e6f3,#24445f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Baloo 2",system-ui,sans-serif;overflow-x:clip}
+header{background:linear-gradient(#7cc8f5,#bfe6ff);color:#173042;padding:20px 16px 18px;text-align:center}
+header img{width:min(78vw,340px);display:block;margin:0 auto 4px}
+h1{font-size:clamp(26px,6vw,40px);line-height:1.05;margin:0 0 6px;font-weight:800}
+.sub{margin:0 auto;max-width:620px;font-size:16px}
+.bar{max-width:520px;margin:12px auto 0;background:#ffffffaa;border-radius:99px;height:22px;overflow:hidden;position:relative}
+.bar i{display:block;height:100%;background:var(--sun);width:0;transition:width .3s}
+.bar span{position:absolute;inset:0;font-weight:700;font-size:14px;line-height:22px}
+main{max-width:860px;margin:0 auto;padding:14px 14px 60px}
+.how{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:12px 16px;margin-bottom:14px}
+.how ol{margin:4px 0;padding-left:22px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;position:sticky;top:0;background:var(--bg);z-index:2}
+.tabs button{flex:none;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:8px 14px;font:700 15px "Baloo 2",sans-serif;min-height:44px;cursor:pointer}
+.tabs button.on{background:var(--wood);border-color:var(--wood);color:#fff}
+.card{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px;margin:12px 0}
+.card.done{opacity:.55}
+.top{display:flex;gap:10px;align-items:center}
+.code{flex:none;background:var(--sun);color:#3a2a00;font-weight:800;border-radius:12px;padding:2px 10px;font-size:18px}
+.card h3{margin:0;font-size:19px;line-height:1.2;flex:1}
+.stage{font-size:13px;color:var(--mut)}
+.refs{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 6px;align-items:center}
+.refs b{font-size:14px;width:100%}
+.ref{display:flex;gap:8px;align-items:center;text-decoration:none;color:var(--ink);border:2px dashed var(--line);border-radius:14px;padding:5px 10px 5px 5px;font-size:14px}
+.ref img{width:52px;height:52px;object-fit:cover;border-radius:9px}
+pre{white-space:pre-wrap;background:light-dark(#f4f9fd,#0f2233);border-radius:14px;padding:10px 12px;font:14px/1.45 ui-monospace,Menlo,monospace;max-height:9.5em;overflow:auto;margin:8px 0}
+pre.open{max-height:none}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row button{min-height:46px;border-radius:14px;border:0;font:800 16px "Baloo 2",sans-serif;padding:0 16px;cursor:pointer}
+.cp{background:var(--leaf);color:#fff;flex:1}
+.cp.ok{background:#1f7a36}
+.more,.fix{background:light-dark(#e4eef6,#24445f);color:var(--ink)}
+.chk{display:flex;align-items:center;gap:6px;font-weight:700;margin-left:auto;min-height:46px}
+.chk input{width:24px;height:24px;accent-color:var(--leaf)}
+.tip{font-size:14px;color:var(--mut);margin:6px 0 0}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--wood);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+<img src="logo-game.webp" alt="Nối Thú 3D">
+<h1>Thư viện prompt vẽ hình</h1>
+<p class="sub">Bấm <b>Chép</b>, dán vào ChatGPT, đính kèm hình mẫu ghi trên thẻ. Vẽ xong thì tích ô <b>Xong</b>.</p>
+<div class="bar"><i id="pbar"></i><span id="ptxt">0 / 25 hình</span></div>
+</header>
+<main>
+<div class="how">
+<b>Cách làm mỗi hình</b>
+<ol>
+<li>Bấm vào hình mẫu trên thẻ: nó mở trong Google Drive, tải về máy.</li>
+<li>Mở ChatGPT, đính kèm hình mẫu, bấm <b>Chép</b> rồi dán câu lệnh, gửi đi.</li>
+<li>Nên vẽ tất cả trong <b>cùng một cuộc trò chuyện</b> để ChatGPT giữ phong cách.</li>
+<li>Gửi hình cho Claude, ghi kèm mã (ví dụ “B6”).</li>
+</ol>
+</div>
+<div class="tabs" id="tabs"></div>
+<div id="list"></div>
+</main>
+<script>
+{
+const D='https://drive.google.com/file/d/';
+const REF={
+ nen:{n:'Tranh nền đồng cỏ',img:'tranh-nen-dong-co.webp',url:D+'1pB5MeWyoexMGzocMkvsWdrqZ4dNqDxkF/view'},
+ sticker:{n:'Tấm sticker 6 ô',img:'mau-sticker-6-o.webp',url:D+'1SexnIz8Ygj9Pat92ubu8bpRDJ-sX4CVT/view'},
+ thu:{n:'Bộ 24 thú',img:'bo-thu-24.webp',url:D+'1GYEaMjkqJee9MPWaVvGa9kVwqU7sxw6y/view'},
+ logo:{n:'Logo',img:'logo.webp',url:D+'1pkK1Zfj2FfRcChmXnVRK7HB7QkLM04kc/view'},
+ cao:{n:'Con cáo',img:'con-cao.webp',url:D+'1kD3_SDICnOey5Bl9YNLPvjuirMp4cWQJ/view'}
+};
+const END='\n\nMatch the style of the attached image exactly.';
+const BG=d=>`Vertical mobile game background 1080x2400, same soft painted cartoon 3D style as the attached image (bright, saturated, gentle light). ${d}. The CENTER of the image (from 30% to 80% height) must be a calm, simple area with low detail and a medium tone (not pure white, not too dark), because a game board with cream tiles will cover it. NO characters, NO animals, NO text.`;
+const SHEET=l=>`Sticker sheet 3x2 on pure white background, same glossy 3D vinyl-toy style as the attached image, each item centered in its own cell with lots of padding, items must not touch, no text: ${l}`;
+const HEADS=l=>`Sticker sheet 3x2 on pure white background, EXACTLY the same style as the attached animal head sheet: front-facing cute round animal HEAD only (no body), big shiny eyes, happy expression, soft glossy 3D vinyl-toy look, same size and proportions as the attached heads. Each head centered in its own cell with lots of padding, must not touch, no text. Animals in order: ${l}`;
+const BOSS=l=>`Sticker sheet 3x2 on pure white background, same glossy 3D vinyl-toy style as the attached image, cute and funny (not scary, for kids), each character centered in its own cell with lots of padding, must not touch, no text. Top row = normal mischievous face, bottom row = the same character defeated with dizzy swirl eyes and little stars. Column order: ${l}`;
+const FIX_BG='Remove all animals and characters. Keep the center calm and simple.';
+const FIX_SH='Same image, but more space between items, keep each item fully inside its cell, remove all text.';
+
+const G=[['all','Tất cả'],['A','A · Bản 1.5'],['B','B · 5 khu mới'],['C','C · Album'],['D','D · Sự kiện mùa'],['E','E · CH Play']];
+const P=[
+ {c:'A1',g:'A',s:'Chặng 1.5',t:'Vườn Thú (hàng rào tròn trọn vẹn)',r:['nen'],fix:'Zoom out so the whole fence ring fits in the picture with grass visible on both sides.',p:`Vertical mobile game background 1080x2400, cozy cartoon animal sanctuary garden, soft painted 3D style of a cute casual mobile game (bright, saturated pastel colors, gentle sunlight, soft shadows). Camera from a low angle, about 25 degrees above the ground, so we see depth and the horizon at about 25% from the top (blue sky, fluffy clouds, distant green hills).
+In the center, a large flat oval grass clearing surrounded by a low wooden picket fence. The fence must be a COMPLETE closed oval ring fully inside the image: it must NOT touch the left and right edges, leave about 8% grass margin on both sides. The oval looks wide and flattened: about 84% of the image width, from about 38% to 72% of the image height. The inside must be COMPLETELY EMPTY flat grass: no animals, no objects.
+Outside the fence: small wooden animal house with red roof at the back left, little pond with lily pads at the back right, round fluffy trees and pines behind, flower bushes, a wooden water trough, mushrooms and stepping stones. Foreground (bottom 20%): low grass, flowers, a few round bushes that do not hide the clearing.
+NO characters, NO animals, NO text.`},
+ {c:'B1',g:'B',s:'Chặng 2.0',t:'Nền Bờ Biển',r:['nen'],fix:FIX_BG,p:BG('A sunny tropical beach cove: turquoise sea and gentle waves at the top, white clouds, palm trees on both sides, a small wooden pier, seashells, starfish and colorful coral on the sand, a lighthouse far away; the center is smooth golden wet sand')},
+ {c:'B2',g:'B',s:'Chặng 2.0',t:'Nền Sa Mạc',r:['nen'],fix:FIX_BG,p:BG('A cute warm desert: orange sand dunes, rounded cacti with pink flowers, a small oasis with palm trees and blue water on one side, smooth sandstone rocks, hot-air balloon in a light sky; the center is smooth soft sand')},
+ {c:'B3',g:'B',s:'Chặng 2.0',t:'Nền Rừng Nấm Đêm',r:['nen'],fix:FIX_BG,p:BG('A magical forest at night: big glowing mushrooms in teal, pink and purple, fireflies, twisted friendly trees, a full moon and stars in a deep blue sky, soft blue mist; the center is a dark-teal mossy clearing (medium-dark but tiles must stay readable)')},
+ {c:'B4',g:'B',s:'Chặng 2.0',t:'Nền Vườn Anh Đào',r:['nen'],fix:FIX_BG,p:BG('A spring cherry blossom garden: pink sakura trees, falling petals, a little red wooden bridge over a stream, stone lanterns, soft green hills, pastel blue sky; the center is a calm light-green lawn sprinkled with a few petals')},
+ {c:'B5',g:'B',s:'Chặng 2.0',t:'Nền Núi Lửa',r:['nen'],fix:FIX_BG,p:BG('A friendly cartoon volcano land: a big smiling-shaped volcano with orange glow in the distance, dark rocks with glowing orange cracks, warm sunset sky in orange and purple, small lava rivers at the sides, crystal rocks; the center is a calm warm-grey rocky ground (not black)')},
+ {c:'B6',g:'B',s:'Chặng 2.0',t:'6 thú mới: cá heo, hải cẩu, sao biển, lạc đà, thằn lằn, nhím',r:['thu'],fix:FIX_SH,p:HEADS('1) dolphin, 2) baby seal, 3) starfish with a face, 4) camel, 5) green lizard, 6) hedgehog')},
+ {c:'B7',g:'B',s:'Chặng 2.0',t:'6 thú mới: cú mèo, gấu mèo, dơi con, gấu trúc đỏ, vịt con, sóc',r:['thu'],fix:FIX_SH,p:HEADS('1) owl, 2) raccoon, 3) baby bat, 4) red panda, 5) yellow duckling, 6) squirrel')},
+ {c:'B8',g:'B',s:'Chặng 2.0',t:'6 thú mới: rồng con, khủng long con, phượng hoàng con, hamster, cừu, alpaca',r:['thu'],fix:FIX_SH,p:HEADS('1) baby dragon (green, tiny horns), 2) baby dinosaur (blue), 3) baby phoenix chick (orange-red feathers), 4) hamster, 5) fluffy sheep, 6) alpaca')},
+ {c:'B9',g:'B',s:'Chặng 2.0',t:'3 trùm: Sứa, Bọ Cạp Cát, Vua Nấm (mặt thường + mặt thua)',r:['thu'],fix:FIX_SH,p:BOSS('1) a pink jellyfish with a tiny pirate hat, 2) a cute sandy-orange scorpion with round tail, 3) a fat red mushroom king with white spots and a small crown')},
+ {c:'B10',g:'B',s:'Chặng 2.0',t:'3 trùm: Sâu Róm, Núi Lửa Cáu Kỉnh, Phù Thuỷ Mây Xám',r:['thu'],fix:FIX_SH,p:BOSS('1) a chubby green caterpillar with a leaf in its mouth, 2) a small grumpy volcano with a face and smoke on top, 3) a grey cloud witch with a purple witch hat and a tiny wand')},
+ {c:'B11',g:'B',s:'Chặng 2.0',t:'Biến cố: sóng, vỏ sò, bão cát, ốc đảo, nấm sáng, mạng nhện',r:['sticker'],fix:FIX_SH,p:SHEET('1) a curling blue sea wave, 2) an open seashell with a shiny pearl, 3) a swirling sandstorm cloud, 4) a small oasis with palm tree and water, 5) a glowing teal mushroom, 6) a white spider web')},
+ {c:'B12',g:'B',s:'Chặng 2.0',t:'Biến cố: cánh hoa, chuông vàng, dung nham, thiên thạch, nam châm, hũ đom đóm',r:['sticker'],fix:FIX_SH,p:SHEET('1) a swirl of pink cherry blossom petals, 2) a shiny golden bell with a red ribbon, 3) a cute orange lava blob with a face, 4) a small flaming meteor rock, 5) a horseshoe magnet, 6) a big glass jar of glowing fireflies')},
+ {c:'B13',g:'B',s:'Chặng 2.0',t:'Hiệu ứng kỹ năng mới',r:['sticker'],fix:FIX_SH,p:SHEET('1) a big shiny soap bubble with a rainbow reflection, 2) a golden sand hourglass, 3) a pair of glowing yellow owl eyes in a dark circle, 4) a swirl of wind with pink flower petals, 5) a round dragon fireball with orange and yellow flames, 6) a sparkling four-leaf clover')},
+ {c:'C1',g:'C',s:'Chặng 2.1',t:'Phụ kiện cho thú (mũ, khăn, nơ, kính, vòng hoa, nón lá)',r:['sticker'],fix:FIX_SH,p:SHEET('1) a small red beret hat, 2) a striped knitted scarf, 3) a pink bow ribbon, 4) round sunglasses, 5) a flower crown, 6) a Vietnamese conical straw hat (nón lá)')},
+ {c:'C2',g:'C',s:'Chặng 2.1',t:'Album: khung thẻ đồng/bạc/vàng, sao, cuốn album',r:['sticker'],fix:FIX_SH,p:SHEET('1) an empty card frame with bronze border and empty center, 2) the same card frame with silver border, 3) the same card frame with gold border and sparkles, 4) an empty grey star, 5) a filled shiny gold star, 6) a closed photo album book with a paw print on the cover')},
+ {c:'C3',g:'C',s:'Chặng 2.1',t:'Biểu tượng chế độ chơi, nhiệm vụ, sự kiện, cửa hàng',r:['sticker'],fix:FIX_SH,p:SHEET('1) an infinity symbol made of shiny gold with small stars (endless mode), 2) a cup of tea with a leaf and steam (relax mode), 3) a golden trophy cup with a star (master mode), 4) a wooden board with a checklist and green ticks (missions), 5) a colorful pennant flag on a pole (events), 6) a small shop stall with a striped awning (shop)')},
+ {c:'C4',g:'C',s:'Chặng 2.1',t:'Huy chương thành tựu',r:['sticker'],fix:FIX_SH,p:SHEET('1) a bronze medal with a paw print and ribbon, 2) a silver medal with a paw print and ribbon, 3) a gold medal with a paw print and ribbon, 4) a big gold trophy with a laurel, 5) a red target with an arrow in the center, 6) a lightning bolt badge (speed)')},
+ {c:'D1',g:'D',s:'Chặng 2.2',t:'Tết: mai, đào, lì xì, bánh chưng, đèn lồng, pháo',r:['sticker'],fix:FIX_SH,p:SHEET('1) a yellow apricot blossom branch (hoa mai), 2) a pink peach blossom branch (hoa đào), 3) a red lucky money envelope with gold pattern (no text), 4) a square banh chung rice cake wrapped in green leaves and string, 5) a round red paper lantern with gold tassel, 6) a little red firecracker string (cute, safe looking)')},
+ {c:'D2',g:'D',s:'Chặng 2.2',t:'Phục sinh: trứng màu, giỏ trứng, tai thỏ, cà rốt',r:['sticker'],fix:FIX_SH,p:SHEET('1) a pink painted egg with dots, 2) a blue painted egg with stripes, 3) a yellow painted egg with zigzag, 4) a wicker basket with colorful eggs, 5) a headband with bunny ears, 6) a carrot with green leaves')},
+ {c:'D3',g:'D',s:'Chặng 2.2',t:'Hè: kem, bóng biển, lâu đài cát, đảo dừa, ván lướt, phao vịt',r:['sticker'],fix:FIX_SH,p:SHEET('1) a strawberry ice cream cone, 2) a striped beach ball, 3) a sandcastle with a little flag, 4) a palm tree on a tiny island, 5) a colorful surfboard, 6) a yellow rubber duck float ring')},
+ {c:'D4',g:'D',s:'Chặng 2.2',t:'Trung Thu: đèn ông sao, đèn cá chép, bánh trung thu, trăng, đầu lân',r:['sticker'],fix:FIX_SH,p:SHEET('1) a five-pointed star lantern (đèn ông sao) red and yellow, 2) a carp fish lantern, 3) a round mooncake with a flower pattern, 4) a big glowing full moon, 5) a cute lion dance head (múa lân) in red and gold, 6) a small paper lotus lantern')},
+ {c:'D5',g:'D',s:'Chặng 2.2',t:'Giáng sinh: mũ Noel, hộp quà, cây thông, kẹo gậy, người tuyết, ngôi sao',r:['sticker'],fix:FIX_SH,p:SHEET('1) a red Santa hat, 2) a wrapped gift box with a big bow, 3) a small decorated Christmas tree, 4) a red and white candy cane, 5) a smiling snowman, 6) a shiny gold star ornament')},
+ {c:'D6',g:'D',s:'Chặng 2.2 · tuỳ chọn',t:'Nền làng quê ngày Tết',r:['nen'],fix:FIX_BG,p:BG('A Vietnamese Lunar New Year village garden: yellow apricot and pink peach blossom trees, red lanterns hanging, a small tiled-roof house with red decorations, kumquat trees in pots, warm spring sunshine; the center is a calm light-green courtyard lawn')},
+ {c:'E1',g:'E',s:'Chặng 2.3',t:'Ảnh bìa CH Play 1024×500',r:['logo','cao','nen'],fix:'Keep the logo text exactly "Nối Thú 3D" with all Vietnamese accents.',p:'Google Play feature graphic 1024x500, the cozy meadow background from the attached image, the game logo "Nối Thú 3D" on the left exactly as in the attached logo, and on the right several cute animal head stickers (fox, cat, bunny, bear, elephant, panda) peeking happily from behind a wooden game board with tiles, bright and cheerful, keep all Vietnamese accents exactly.'}
+];
+
+const KEY='ntp-done';
+let done={};try{done=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+let tab='all';
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=i=>document.getElementById(i);
+
+function progress(){const n=P.filter(x=>done[x.c]).length;$('pbar').style.width=(n/P.length*100)+'%';$('ptxt').textContent=`${n} / ${P.length} hình đã vẽ`}
+function render(){
+ $('tabs').innerHTML=G.map(([k,n])=>`<button data-t="${k}" class="${k===tab?'on':''}">${n}</button>`).join('');
+ $('list').innerHTML=P.filter(x=>tab==='all'||x.g===tab).map(x=>`
+ <div class="card ${done[x.c]?'done':''}" id="c-${x.c}">
+  <div class="top"><span class="code">${x.c}</span><h3>${esc(x.t)}<div class="stage">${x.s}</div></h3></div>
+  <div class="refs"><b>Đính kèm hình mẫu (bấm để mở và tải):</b>${x.r.map(k=>`<a class="ref" href="${REF[k].url}" target="_blank" rel="noopener"><img src="${REF[k].img}" alt="">${REF[k].n}</a>`).join('')}</div>
+  <pre id="p-${x.c}">${esc(x.p+END)}</pre>
+  <div class="row">
+   <button class="cp" data-cp="${x.c}">Chép câu lệnh</button>
+   <button class="more" data-more="${x.c}">Xem hết</button>
+   <label class="chk"><input type="checkbox" data-done="${x.c}" ${done[x.c]?'checked':''}>Xong</label>
+  </div>
+  <p class="tip">Nếu hình bị lỗi, gửi thêm câu: <button class="fix" data-fix="${x.c}">Chép câu sửa</button></p>
+ </div>`).join('');
+ progress();
+}
+async function copy(text,btn,label){
+ let ok=false;
+ try{await navigator.clipboard.writeText(text);ok=true}catch(e){
+  const t=document.createElement('textarea');t.value=text;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();
+  try{ok=document.execCommand('copy')}catch(e2){}t.remove();
+ }
+ btn.textContent=ok?'Đã chép ✓':'Không chép được, hãy nhấn giữ để chọn chữ';btn.classList.toggle('ok',ok);
+ setTimeout(()=>{btn.textContent=label;btn.classList.remove('ok')},2200);
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.t){tab=b.dataset.t;render();return}
+ const f=k=>P.find(x=>x.c===k);
+ if(b.dataset.cp)copy(f(b.dataset.cp).p+END,b,'Chép câu lệnh');
+ if(b.dataset.fix)copy(f(b.dataset.fix).fix,b,'Chép câu sửa');
+ if(b.dataset.more){const p=$('p-'+b.dataset.more);p.classList.toggle('open');b.textContent=p.classList.contains('open')?'Thu gọn':'Xem hết'}
+});
+document.addEventListener('change',e=>{
+ const k=e.target.dataset.done;if(!k)return;
+ done[k]=e.target.checked;try{localStorage.setItem(KEY,JSON.stringify(done))}catch(x){}
+ $('c-'+k).classList.toggle('done',e.target.checked);progress();
+});
+render();
+}
+</script>
+</body>
+</html>
