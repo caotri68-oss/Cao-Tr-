@@ -754,7 +754,7 @@ export class Scene3D {
     this.tween(360, k => ice.scale.setScalar(0.01 + easeBack(k) * 0.99));
   }
   addBonus(v, name) {
-    if (!this.bonusMats[name]) this.bonusMats[name] = new THREE.SpriteMaterial({ map: uiTex({ butterfly: 'bc-buom', crystal: 'bc-pha-le', campfire: 'bc-lua-trai' }[name] || name), toneMapped: false, transparent: true });
+    if (!this.bonusMats[name]) this.bonusMats[name] = new THREE.SpriteMaterial({ map: uiTex({ butterfly: 'bc-buom', crystal: 'bc-pha-le', campfire: 'bc-lua-trai', starfish: 'bc-sao-bien', balloon: 'bc-khinh-khi-cau' }[name] || name), toneMapped: false, transparent: true });
     const sp = new THREE.Sprite(this.bonusMats[name]); sp.scale.setScalar(0.72); sp.position.set(-0.22, TILE_TOP + 0.4, -0.24); sp.renderOrder = 6;
     v.group.add(sp); v.bonus = sp; return sp;
   }

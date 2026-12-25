@@ -1,4 +1,4 @@
-// 3 khu, mỗi khu 5 màn. Mỗi màn giải cứu một bạn thú.
+// 5 khu: Đồng Cỏ, Thung Lũng Đá, Xứ Băng, Bờ Biển (mỗi khu 5 màn), Sa Mạc (4 màn). Mỗi màn giải cứu một bạn thú.
 // rows×cols là kích thước bàn (khổ dọc). goal: clear | cages | collect.
 // boss: qua (cướp giờ) | golem (đá lở chặn ô) | may (Gió Xám phủ ô).
 
@@ -9,6 +9,10 @@ export const REGIONS = [
     hazard: 'rockfall', bonus: 'crystal', desc: { vi: 'Coi chừng đá lở! Nhặt pha lê để nạp năng lượng.', en: 'Watch out for rockfalls! Grab crystals for energy.' } },
   { id: 'ice', name: { vi: 'Xứ Băng', en: 'Frosty Land' }, bg: 'bg-bang', badge: 'khu-bang', from: 10, to: 14,
     hazard: 'blizzard', bonus: 'campfire', desc: { vi: 'Bão tuyết đóng băng ô. Lửa trại làm tan hết băng.', en: 'Blizzards freeze tiles. Campfires melt all ice.' } },
+  { id: 'beach', name: { vi: 'Bờ Biển', en: 'Sunny Beach' }, bg: 'bg-bien', badge: 'khu-bien', from: 15, to: 19,
+    hazard: 'wave', bonus: 'starfish', desc: { vi: 'Sóng lớn xáo trộn bạn thú. Sao biển nối giúp một cặp.', en: 'Big waves mix up the animals. Starfish match a pair for you.' } },
+  { id: 'desert', name: { vi: 'Sa Mạc', en: 'Golden Desert' }, bg: 'bg-sa-mac', badge: 'khu-sa-mac', from: 20, to: 23,
+    hazard: 'sandstorm', bonus: 'balloon', desc: { vi: 'Bão cát phủ cát lên ô. Khinh khí cầu thổi bay hết cát.', en: 'Sandstorms bury tiles in sand. Balloons blow all the sand away.' } },
 ];
 export const regionOf = li => REGIONS.find(r => li >= r.from && li <= r.to) || REGIONS[0];
 
@@ -31,6 +35,17 @@ export const LEVELS = [
   { rescue: 'mouse', rows: 12, cols: 8, types: 18, time: 300, stones: 6, ice: 6, cages: 4, goal: 'cages' },
   { rescue: 'lion', rows: 12, cols: 8, types: 16, time: 270, gravity: 'down', goal: 'collect', clocks: 4, ice: 4 },
   { rescue: 'unicorn', rows: 12, cols: 8, types: 20, time: 330, ice: 4, boss: { id: 'may', every: 9, max: 12 }, tutorial: 'boss', unlock: 'rainbow' },
+  // Bờ Biển
+  { rescue: 'crab', rows: 10, cols: 7, types: 14, time: 240, gravity: 'down', stones: 3 },
+  { rescue: 'turtle', rows: 11, cols: 8, types: 16, time: 280, cages: 6, goal: 'cages' },
+  { rescue: 'octopus', rows: 11, cols: 8, types: 16, time: 270, goal: 'collect', clocks: 4, ice: 4 },
+  { rescue: 'parrot', rows: 12, cols: 8, types: 18, time: 300, gravity: 'left', stones: 4, clocks: 3 },
+  { rescue: 'whale', rows: 12, cols: 8, types: 20, time: 320, cages: 4, ice: 6, stones: 2 },
+  // Sa Mạc
+  { rescue: 'pig', rows: 11, cols: 8, types: 16, time: 270, gravity: 'up', stones: 4 },
+  { rescue: 'cow', rows: 12, cols: 8, types: 18, time: 300, cages: 6, clocks: 4, goal: 'cages' },
+  { rescue: 'bee', rows: 12, cols: 8, types: 18, time: 280, goal: 'collect', gravity: 'right', ice: 4 },
+  { rescue: 'giraffe', rows: 12, cols: 8, types: 22, time: 340, stones: 4, cages: 4, ice: 4, clocks: 4 },
 ];
 
 export const BOSSES = {

@@ -294,7 +294,7 @@ function startGame(start) {
   const charges = {};
   for (const k of Object.keys(CONFIG.skills)) charges[k] = skillUnlocked(k) ? CONFIG.skills[k].charges : 0;
   game = {
-    start, li, def, daily: !!daily, region, board: gen.board, goal: gen.goal, rescueIdx, score: 0,
+    start, li, def, daily: !!daily, relax: !!save.relax && !daily, region, board: gen.board, goal: gen.goal, rescueIdx, score: 0,
     time: def.time, timeMax: def.time, sel: null, combo: 0, lastMatch: 0, energy: 0, charges,
     shuffles: CONFIG.shufflesPerLevel, targeting: null, greyTimer: 0, over: false, paused: false, busy: false,
     total: gen.board.clearableLeft(), cagesTotal: gen.board.cagesLeft(), tutorial: false, tutQueue: [],
@@ -343,7 +343,8 @@ function renderHud() {
   const g = game;
   $('lvChip').innerHTML = g.daily ? `${img('lich-ngay', 'ico')}${esc(t('daily'))}` : `${face(g.rescueIdx)}${t('level')} ${g.li + 1}`;
   $('scoreChip').textContent = g.score.toLocaleString(getLang() === 'vi' ? 'vi-VN' : 'en-US');
-  $('timeTxt').textContent = fmt(g.time);
+  $('timeTxt').textContent = g.relax ? t('relaxOn') : fmt(g.time);
+  $('timer').classList.toggle('relax', !!g.relax);
   const f = Math.max(0, Math.min(1, g.time / g.timeMax));
   $('timerBar').style.transform = `scaleX(${f})`;
   $('timer').classList.toggle('low', f < 0.2 && !(g.frozen > 0));
@@ -461,6 +462,17 @@ function gainBonus(kind, mid) {
   if (kind === 'butterfly') { g.time = Math.min(g.timeMax + 30, g.time + 8); g.timeMax = Math.max(g.timeMax, g.time); }
   if (kind === 'crystal') { g.energy = 100; grantEnergy(); }
   if (kind === 'campfire') for (const x of g.board.tiles()) if (x.ice) { x.ice = 0; scene.crack(x); }
+  if (kind === 'balloon') { for (const x of g.board.tiles()) if (x.grey) { x.grey = false; scene.cleanse(x); } sound.cleanse(); }
+  if (kind === 'starfish') {
+    let tries = 0;
+    const help = () => {
+      if (game !== g || g.over) return;
+      if (g.busy || g.paused) { if (++tries < 12) setTimeout(help, 350); return; }
+      const m = g.board.findMove(); if (!m) return;
+      deselect(); fxPop('bc-sao-bien'); doMatch(m.a, m.b, m.path);
+    };
+    setTimeout(help, 650);
+  }
   floater(t('got_' + kind), mid.x, mid.y - 70, 'time');
 }
 
@@ -551,16 +563,19 @@ function fireEvent(kind) {
   const g = game, reg = g.region, type = kind === 'bonus' ? reg.bonus : reg.hazard;
   const cand = eventCandidates();
   if (cand.length < 4) return;
-  const art = { wind: 'bc-loc-xoay', rockfall: 'rock', blizzard: 'bc-bong-tuyet', butterfly: 'bc-buom', crystal: 'bc-pha-le', campfire: 'bc-lua-trai' }[type];
+  const art = { wind: 'bc-loc-xoay', rockfall: 'rock', blizzard: 'bc-bong-tuyet', butterfly: 'bc-buom', crystal: 'bc-pha-le', campfire: 'bc-lua-trai',
+    wave: 'drop', sandstorm: 'bc-loc-xoay', starfish: 'bc-sao-bien', balloon: 'bc-khinh-khi-cau' }[type];
   if (kind === 'bonus') {
     const x = cand[0]; x.bonus = type; x.bonusUntil = g.elapsed + CONFIG.events.bonusLife; scene.setBonus(x, type);
-  } else if (type === 'wind') {
+  } else if (type === 'wind' || type === 'wave') {
     const list = cand.slice(0, 6), types = shuffleInPlace(list.map(x => x.type), rand);
     list.forEach((x, i) => { x.type = types[i]; });
     if (list.includes(g.sel)) deselect();
     scene.resetTypes(g.board, list); scene.setHint([]);
   } else if (type === 'rockfall') {
     rockOn(cand.slice(0, 2));
+  } else if (type === 'sandstorm') {
+    for (const x of cand.slice(0, 3)) { x.grey = true; scene.setGrey(x); }
   } else if (type === 'blizzard') {
     for (const x of cand.slice(0, 3)) { x.ice = 1; scene.setIce(x); }
     sound.crack();
@@ -585,6 +600,7 @@ function bossAttack() {
       if (g.board.greyCount() >= b.max) { lose('grey'); return; }
     }
   } else if (b.id === 'qua') {
+    if (g.relax) { renderHud(); return; }
     g.time = Math.max(1, g.time - b.steal); sound.grey(); vibrate(25);
     floater('-' + b.steal + 's', innerWidth / 2, $('hudTop').offsetHeight + 40, 'steal');
     eventBanner('trum-qua', t('boss_qua', { n: b.steal }));
@@ -604,7 +620,7 @@ function onFrame() {
   if (!g || g.over || g.paused || g.tutorial || screen !== 'scrGame') return;
   g.elapsed += dt;
   if (g.frozen > 0) { g.frozen = Math.max(0, g.frozen - dt); if (!g.frozen) renderHud(); }
-  else g.time -= dt;
+  else if (!g.relax) g.time -= dt;
   if (g.def.boss) {
     g.greyTimer += dt;
     if (g.greyTimer >= g.def.boss.every) { g.greyTimer = 0; bossAttack(); if (g.over) return; }
@@ -618,12 +634,12 @@ function onFrame() {
   if (((g.time * 4) | 0) !== g._lastHud) { g._lastHud = (g.time * 4) | 0; renderHud(); }
 }
 
-function starsFor(g) { const f = g.time / g.timeMax; return f >= 0.45 ? 3 : f >= 0.2 ? 2 : 1; }
+function starsFor(g) { if (g.relax) return 1; const f = g.time / g.timeMax; return f >= 0.45 ? 3 : f >= 0.2 ? 2 : 1; }
 
 function win() {
   const g = game; if (g.over) return;
   g.over = true; deselect();
-  const bonus = Math.ceil(g.time) * 5; g.score += bonus;
+  const bonus = g.relax ? 0 : Math.ceil(g.time) * 5; g.score += bonus;
   const stars = starsFor(g);
   let first = false, coins = 0, unlock = null;
   if (g.daily) {
@@ -834,6 +850,7 @@ function showSettings(onClose) {
     <div class="setrow">${t('sound')}${onOff('sSfx', save.sfx)}</div>
     <div class="setrow">${t('music')}${onOff('sMusic', save.music)}</div>
     <div class="setrow">${t('vibrate')}${onOff('sVib', save.vib)}</div>
+    <div class="setrow"><span>${t('relax')}<small class="sub" style="display:block;font-weight:600">${t('relaxSub')}</small></span>${onOff('sRelax', !!save.relax)}</div>
     <div class="setrow">${t('quality')}${seg('sQ', [['auto', t('qAuto')], ['low', t('qLow')], ['high', t('qHigh')]], save.quality)}</div>
     <div class="btns">
       <button class="btn cream" id="sStory" type="button">${t('replayStory')}</button>
@@ -848,6 +865,7 @@ function showSettings(onClose) {
     bindSeg('sSfx', v => { save.sfx = v; sound.sfxOn = v; persist(); });
     bindSeg('sMusic', v => { save.music = v; sound.setMusic(v); persist(); });
     bindSeg('sVib', v => { save.vib = v; persist(); });
+    bindSeg('sRelax', v => { save.relax = v; persist(); if (game) { game.relax = v && !game.daily; renderHud(); } });
     bindSeg('sQ', v => { save.quality = v; persist(); scene.setQuality(resolveQuality()); });
     $('sStory').onclick = () => { closeModal(); showStory(() => (game ? (game.paused = false, show('scrGame')) : showTitle())); };
     $('sReset').onclick = () => modal(`<h3>${t('resetProgress')}</h3><p>${t('resetConfirm')}</p><div class="btns">
@@ -908,6 +926,7 @@ window.__appBack = () => {
 // ---------- công cụ kiểm thử tự động (chỉ khi mở với #test) ----------
 if (isTest) {
   window.__nt = {
+    game: () => game,
     state: () => game && { li: game.li, over: game.over, left: game.board.clearableLeft(), score: game.score, time: game.time, goal: game.goal.kind, screen, daily: game.daily },
     step() {
       if (!game || game.over || game.busy) return false;
