@@ -40,7 +40,25 @@ export const CONFIG = {
     hint: { animal: 'cat', charges: 2 },
     water: { animal: 'elephant', charges: 1 },
     time: { animal: 'monkey', charges: 1, seconds: 15 },
+    hug: { animal: 'bear', charges: 1 },
+    freeze: { animal: 'penguin', charges: 1, seconds: 10 },
+    rainbow: { animal: 'unicorn', charges: 1 },
   },
+  // Hình hiệu ứng khi dùng kỹ năng (assets/ui/<tên>.webp)
+  skillArt: { hint: 'kn-meo', water: 'kn-voi', time: 'kn-chuoi', hug: 'kn-gau', freeze: 'kn-canh-cut', rainbow: 'kn-cau-vong' },
+  // Biến cố trong màn: bắt đầu từ màn 2, xen kẽ có lợi / gây khó
+  events: { first: 9, every: 17, bonusLife: 12 },
+  // Xu chân thưởng
+  coins: { perStar: 5, firstClear: 10, daily: 30, chest: 40, dailyChest: 15, stray: 10 },
+  // Đồ trang trí Vườn Thú: vị trí (x,y) theo tỉ lệ tranh nền, w = bề rộng theo tỉ lệ
+  deco: [
+    { id: 'cong-hoa', vi: 'Cổng hoa', en: 'Flower arch', price: 60, x: 0.5, y: 0.452, w: 0.26 },
+    { id: 'xich-du', vi: 'Cây xích đu', en: 'Tree swing', price: 80, x: 0.16, y: 0.50, w: 0.27 },
+    { id: 'ghe-da', vi: 'Ghế gỗ', en: 'Bench', price: 50, x: 0.22, y: 0.655, w: 0.2 },
+    { id: 'den-long', vi: 'Đèn lồng', en: 'Lantern', price: 40, x: 0.86, y: 0.648, w: 0.15 },
+    { id: 'dai-phun-nuoc', vi: 'Đài phun nước', en: 'Fountain', price: 120, x: 0.82, y: 0.515, w: 0.22 },
+    { id: 'cau-tre', vi: 'Cầu gỗ', en: 'Little bridge', price: 70, x: 0.8, y: 0.36, w: 0.26 },
+  ],
   shufflesPerLevel: 3,
   comboWindowMs: 3000,
 };

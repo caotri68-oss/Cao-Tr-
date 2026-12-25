@@ -287,6 +287,7 @@ export class Scene3D {
     this.clockMat = new THREE.SpriteMaterial({ map: uiTex('clock'), depthTest: true, toneMapped: false });
     this.rockSprite = new THREE.SpriteMaterial({ map: uiTex('rock'), toneMapped: false });
     this.dropMat = new THREE.SpriteMaterial({ map: uiTex('drop'), toneMapped: false, transparent: true });
+    this.bonusMats = {};
     this.dotTex = softDot();
 
     this.fx = new Points(900, false, 1);   // sao 5 cánh
@@ -707,8 +708,9 @@ export class Scene3D {
       grp.add(body, face);
       Object.assign(v, { body, face, mats: [capM, sideM] });
       if (t.ice) this.addIce(v);
-      if (t.cage) this.addCage(v);
+      if (t.cage) this.addCage(v, t.rocky);
       if (t.grey) this.addFog(v, true);
+      if (t.bonus) this.addBonus(v, t.bonus);
       if (t.clock) {
         const sp = new THREE.Sprite(this.clockMat); sp.scale.setScalar(0.34); sp.position.set(0.3, TILE_TOP + 0.22, -0.3);
         grp.add(sp); v.clock = sp;
@@ -724,8 +726,12 @@ export class Scene3D {
     const frost = new THREE.Mesh(this.frostGeo, this.frostMat); frost.position.y = (TILE_TOP + 0.12) / 2 + 0.003; frost.renderOrder = 3; ice.add(frost);
     v.group.add(ice); v.ice = ice;
   }
-  addCage(v) {
+  addCage(v, rocky) {
     const cage = new THREE.Group();
+    if (rocky) {
+      const rock = new THREE.Sprite(this.rockSprite); rock.scale.setScalar(0.72); rock.position.set(0.16, TILE_TOP + 0.34, 0.18); rock.renderOrder = 4;
+      cage.add(rock); v.group.add(cage); v.cage = cage; return cage;
+    }
     for (let i = 0; i < 8; i++) {
       const a = i / 8 * Math.PI * 2; const b = new THREE.Mesh(this.barGeo, this.cageMat);
       b.position.set(Math.cos(a) * 0.42, TILE_TOP + 0.28, Math.sin(a) * 0.42); b.castShadow = true; cage.add(b);
@@ -733,6 +739,34 @@ export class Scene3D {
     const ring = new THREE.Mesh(this.ringGeo, this.cageMat); ring.rotation.x = Math.PI / 2; ring.position.y = TILE_TOP + 0.6; cage.add(ring);
     const ring2 = ring.clone(); ring2.position.y = TILE_TOP + 0.02; cage.add(ring2);
     v.group.add(cage); v.cage = cage;
+    return cage;
+  }
+  // Biến cố: đá lở rơi xuống chặn ô / băng phủ ô / vật thưởng nằm trên ô
+  setCage(t, rocky) {
+    const v = this.views.get(t.id); if (!v || v.cage) return;
+    const c = this.addCage(v, rocky);
+    if (rocky) { const y0 = c.position.y; this.tween(380, k => { c.position.y = y0 + (1 - easeOut(k)) * 3; }, () => { c.position.y = y0; this.bounce(v); }); }
+    else { c.scale.setScalar(0.01); this.tween(380, k => c.scale.setScalar(0.01 + easeBack(k) * 0.99)); }
+  }
+  setIce(t) {
+    const v = this.views.get(t.id); if (!v || v.ice || !v.body) return;
+    this.addIce(v); const ice = v.ice; ice.scale.setScalar(0.01);
+    this.tween(360, k => ice.scale.setScalar(0.01 + easeBack(k) * 0.99));
+  }
+  addBonus(v, name) {
+    if (!this.bonusMats[name]) this.bonusMats[name] = new THREE.SpriteMaterial({ map: uiTex({ butterfly: 'bc-buom', crystal: 'bc-pha-le', campfire: 'bc-lua-trai' }[name] || name), toneMapped: false, transparent: true });
+    const sp = new THREE.Sprite(this.bonusMats[name]); sp.scale.setScalar(0.72); sp.position.set(-0.22, TILE_TOP + 0.4, -0.24); sp.renderOrder = 6;
+    v.group.add(sp); v.bonus = sp; return sp;
+  }
+  setBonus(t, name) {
+    const v = this.views.get(t.id); if (!v || v.bonus) return;
+    const sp = this.addBonus(v, name); sp.scale.setScalar(0.01);
+    this.tween(420, k => sp.scale.setScalar(0.01 + easeBack(k) * 0.71));
+  }
+  clearBonus(t) {
+    const v = this.views.get(t.id); if (!v || !v.bonus) return;
+    const sp = v.bonus; v.bonus = null;
+    this.tween(260, k => sp.scale.setScalar(0.72 * (1 - k) + 0.001), () => v.group.remove(sp));
   }
   addFog(v, instant) {
     // Lớp phủ xám mờ (vẫn thấy con thú) + đám mây xoáy nhỏ ở góc
@@ -921,9 +955,9 @@ export class Scene3D {
     const dz = this.gravity === 'left' ? extra : this.gravity === 'right' ? -extra : 0;
     this.tween(520, k => { const s = Math.sin(k * Math.PI); g.rotation.x = base.x + dx * s; g.rotation.z = base.z + dz * s; });
   }
-  resetTypes(board) {
+  resetTypes(board, only) {
     // sau khi xáo: đổi hình trên mặt ô, có hiệu ứng lật
-    for (const t of board.tiles()) {
+    for (const t of only || board.tiles()) {
       const v = this.views.get(t.id); if (!v || !v.face) continue;
       const g = v.group;
       this.tween(420, k => {
@@ -937,6 +971,7 @@ export class Scene3D {
       const v = this.views.get(t.id); if (!v) continue;
       if (!t.cage && v.cage) this.freeCage(t);
       if (!t.grey && v.fog) this.cleanse(t);
+      if (!t.bonus && v.bonus) this.clearBonus(t);
     }
   }
 
@@ -1026,6 +1061,7 @@ export class Scene3D {
       v.lift += (v.liftTarget - v.lift) * Math.min(1, dt * 14);
       const bob = v === this.selected ? Math.sin(time * 6) * 0.03 : 0;
       v.group.position.y = v.lift + bob;
+      if (v.bonus) v.bonus.position.y = TILE_TOP + 0.42 + Math.sin(time * 3 + v.tile.id) * 0.07;
       if (v.hint) { const k = 0.25 + 0.25 * Math.sin(time * 7); for (const m of v.mats) { m.emissive.set('#3ddc97'); m.emissiveIntensity = k; } }
     }
     this.fx.update(dt); this.glow.update(dt); this.puff.update(dt); this.confetti.update(dt);

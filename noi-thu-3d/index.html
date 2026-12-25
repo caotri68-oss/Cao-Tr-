@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Nối Thú 3D</title>
-<meta name="claude:search" content="Nối Thú 3D là game nối hình kiểu Pikachu cổ điển (Onet connect) trên bàn gỗ 3D giữa khu rừng. Người chơi chạm hai bạn thú giống nhau để nối với đường gấp khúc tối đa hai lần, trả lại màu cho khu rừng bị Gió Xám hút mất màu và giải cứu thú về vườn thú. Có 15 màn, ô băng, đá, lồng, trọng lực, combo âm nhạc và kỹ năng của thú.">
+<meta name="claude:search" content="Nối Thú 3D là game nối hình kiểu Pikachu cổ điển (Onet connect) trên bàn gỗ 3D giữa khu rừng. Người chơi chạm hai bạn thú giống nhau để nối với đường gấp khúc tối đa hai lần, trả lại màu cho khu rừng bị Gió Xám hút mất màu và giải cứu thú về vườn thú. Có 3 khu 15 màn (Đồng Cỏ, Thung Lũng Đá, Xứ Băng), 3 trùm, biến cố bất ngờ, thử thách ngày, game nhỏ lật thẻ, ô băng, đá, lồng, trọng lực, 6 kỹ năng của thú và Vườn Thú để cho ăn và trang trí.">
 <meta name="theme-color" content="#2f8a45">
 <link rel="stylesheet" href="assets/fonts/fonts.css">
 <style>
@@ -132,7 +132,8 @@ svg{display:block}
 
 /* ---------- Vườn thú ---------- */
 #scrZoo .bar{background:linear-gradient(180deg,rgba(29,94,46,.35),transparent)}
-#zooHint{position:absolute;left:50%;bottom:calc(22px + var(--safe-b));transform:translateX(-50%);width:min(420px,calc(100% - 32px));text-align:center;padding:12px 16px;font:700 16px var(--f-body)}
+#scrZoo .bar{position:relative;z-index:1}
+#scrMap .bar h2{font-size:clamp(19px,5.6vw,26px)}
 
 /* ---------- Hộp thoại ---------- */
 #modal{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(20,40,25,.45);pointer-events:auto;animation:fade .2s}
@@ -198,6 +199,89 @@ svg{display:block}
 #fatal{position:absolute;inset:0;display:grid;place-items:center;padding:16px;pointer-events:auto}
 #fatal .card{max-width:420px;padding:24px;text-align:center;font:700 17px/1.45 var(--f-body)}
 
+/* ---------- 1.5–1.8: khu, trùm, biến cố, phần thưởng, Vườn Thú ---------- */
+.ico{width:24px;height:24px;object-fit:contain;flex:none;vertical-align:middle}
+.pill .ico{width:22px;height:22px}
+.maptools{display:flex;gap:10px;justify-content:center;padding:0 16px 4px}
+.tool{position:relative;display:flex;align-items:center;gap:6px;min-height:48px;padding:4px 14px 4px 6px;border-radius:16px;background:rgba(255,248,234,.95);
+  font:800 15px var(--f-display);color:var(--bark);box-shadow:0 4px 0 var(--cream-2),0 8px 14px rgba(0,0,0,.18)}
+.tool img{width:40px;height:40px;object-fit:contain}
+.tool b{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;background:#4cc35e;color:#fff;font:800 14px/22px var(--f-display);text-align:center}
+.tool.done{opacity:.75}
+.tool.glow img{animation:pulse 1.3s ease-in-out infinite}
+.rbanner{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:6px 16px 6px 6px;border-radius:20px;
+  background:rgba(255,248,234,.96);box-shadow:0 5px 0 var(--cream-2),0 10px 20px rgba(0,30,10,.25);white-space:nowrap;z-index:1}
+.rbanner img{width:54px;height:54px;object-fit:contain}
+.rbanner b{display:block;font:800 20px/1.05 var(--f-display);color:var(--leaf-deep)}
+.rbanner span{font:700 13px var(--f-body);color:var(--muted)}
+.rbanner.locked{filter:grayscale(.85);opacity:.85}
+.node .bossimg{width:66px;height:66px;object-fit:contain}
+.node.locked .bossimg{filter:grayscale(1) brightness(.8)}
+.node.isboss .disc{border-color:#ffd0d6}
+.stray{position:absolute;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:rgba(255,248,234,.95);box-shadow:0 4px 0 var(--cream-2),0 0 0 6px rgba(255,93,115,.35);animation:hop 1.2s ease-in-out infinite;z-index:2}
+.stray .face{width:52px;height:52px}
+.stray i{position:absolute;top:-8px;right:-6px;width:24px;height:24px;border-radius:50%;background:var(--berry);color:#fff;font:800 16px/24px var(--f-display);font-style:normal}
+.bosscard{display:inline-flex;align-items:center;gap:6px;height:48px;padding:0 10px 0 2px;border-radius:16px;background:rgba(255,248,234,.95);box-shadow:0 3px 0 rgba(0,0,0,.14)}
+.bosscard img{width:46px;height:46px;object-fit:contain;margin-top:-8px}
+.bosscard b{display:block;font:800 13px/1.1 var(--f-display);color:var(--berry-deep);white-space:nowrap}
+.bosscard .hp{display:block;width:96px;height:9px;border-radius:5px;background:rgba(40,30,20,.2);overflow:hidden;margin-top:3px}
+.bosscard .hp i{display:block;height:100%;background:linear-gradient(90deg,#ff8a7a,var(--berry));transition:width .3s}
+.bosscard.hit img{animation:bossHit .6s}
+@keyframes bossHit{30%{transform:translateY(-8px) scale(1.25) rotate(-8deg)}60%{transform:scale(.95) rotate(6deg)}}
+.timer.frozen i{background:linear-gradient(90deg,#c9f0ff,#5ec8ff)}
+.skills{flex-wrap:nowrap;gap:6px;max-width:100%}
+.skill{width:clamp(42px,calc((100vw - 64px) / 7),64px);height:clamp(42px,calc((100vw - 64px) / 7),64px);border-radius:16px}
+.skill .face{width:78%;height:78%}
+.skill.shuffle svg{width:52%;height:52%}
+.skill .badge{min-width:20px;height:20px;font-size:12px;line-height:20px;top:-5px;right:-5px}
+#evban{position:absolute;left:50%;bottom:calc(112px + var(--safe-b));transform:translate(-50%,20px);display:flex;align-items:center;gap:10px;max-width:calc(100% - 24px);
+  padding:6px 16px 6px 6px;border-radius:18px;background:rgba(43,33,24,.9);color:#fff;font:800 15px/1.25 var(--f-body);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+#evban img{width:48px;height:48px;object-fit:contain;flex:none}
+#evban.on{opacity:1;transform:translate(-50%,0)}
+.fxpop{position:absolute;left:50%;top:42%;width:min(46vw,220px);transform:translate(-50%,-50%);animation:fxpop 1.05s ease-out forwards;filter:drop-shadow(0 8px 16px rgba(0,0,0,.3))}
+@keyframes fxpop{0%{opacity:0;transform:translate(-50%,-50%) scale(.2) rotate(-20deg)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.1) rotate(4deg)}70%{opacity:1;transform:translate(-50%,-55%) scale(1)}100%{opacity:0;transform:translate(-50%,-80%) scale(.9)}}
+.float.steal{color:#ffd0d6;text-shadow:0 3px 0 var(--berry-deep)}
+.bigimg{width:150px;height:150px;object-fit:contain}
+.bigimg.pop{animation:heroIn .55s cubic-bezier(.3,1.6,.5,1) both}
+.coinline{display:flex;align-items:center;justify-content:center;gap:6px}
+.coinline .ico{width:30px;height:30px}
+.bossbeat{display:flex;align-items:center;justify-content:center;gap:8px}
+.bossbeat img{width:54px;height:54px;object-fit:contain}
+.unlock .uimg{width:50px;height:50px;object-fit:contain;flex:none}
+.btn .ico{width:30px;height:30px}
+.btn.small{min-height:40px;font-size:16px;padding:0 12px;border-radius:14px}
+.mem{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%}
+.mcard{position:relative;aspect-ratio:3/4;perspective:600px}
+.mcard span{position:absolute;inset:0;display:grid;place-items:center;border-radius:12px;backface-visibility:hidden;transition:transform .35s}
+.mcard .back img{width:100%;height:100%;object-fit:contain}
+.mcard .front{background:#fff;border:3px solid var(--cream-2);transform:rotateY(180deg)}
+.mcard .front .face{width:80%;aspect-ratio:1;height:auto}
+.mcard.up .back{transform:rotateY(180deg)}
+.mcard.up .front{transform:rotateY(0)}
+.mcard.ok .front{border-color:#4cc35e;box-shadow:0 0 0 3px rgba(76,195,94,.35)}
+.shop{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}
+.shopitem{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px;border-radius:16px;background:#fff;border:2px solid var(--cream-2)}
+.shopitem img:not(.ico){width:84px;height:84px;object-fit:contain}
+.shopitem b{font:800 15px var(--f-display);color:var(--bark)}
+.shopitem.own{opacity:.75}
+#zooStage{position:absolute;inset:0;overflow:hidden;background:#8fd3ff;z-index:0}
+#zooWorld{position:absolute;background:url(assets/ui/bg-zoo.webp) center/100% 100% no-repeat}
+.deco{position:absolute;transform:translate(-50%,-100%);pointer-events:none;filter:drop-shadow(0 6px 6px rgba(0,40,0,.25))}
+.za{position:absolute;transform:translate(-50%,-100%);aspect-ratio:1;display:block}
+.za .face{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 4px 4px rgba(0,0,0,.25))}
+.za .sh{position:absolute;left:12%;right:12%;bottom:-6%;height:18%;border-radius:50%;background:rgba(0,40,0,.25)}
+.za.flip .face{transform:scaleX(-1)}
+.za.walk .face{animation:zwalk .45s ease-in-out infinite}
+.za.jump .face{animation:hop .6s ease-out}
+@keyframes zwalk{50%{translate:0 -10%}}
+#zooPanel{position:absolute;left:50%;bottom:calc(16px + var(--safe-b));transform:translateX(-50%);width:min(440px,calc(100% - 24px));padding:12px 14px;display:flex;flex-direction:column;gap:8px;text-align:center}
+#zooHint{margin:0;font:700 15px/1.35 var(--f-body)}
+.zstats{display:flex;justify-content:center;gap:14px;font:800 16px var(--f-display);color:var(--bark)}
+.zstats span{display:inline-flex;align-items:center;gap:4px}
+.zbtns{display:flex;gap:10px}
+.zbtns .btn{flex:1;min-height:48px;font-size:18px;padding:0 10px}
+.zbtns .btn:disabled{filter:grayscale(.7);opacity:.7}
+.heartfly{position:absolute;width:34px;height:34px;transform:translate(-50%,0);animation:rise 1.15s ease-out forwards;pointer-events:none}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
 @media (min-width:900px){.logo{font-size:96px}}
 </style>
@@ -235,8 +319,10 @@ svg{display:block}
     <div class="bar">
       <button class="icon-btn" id="bMapBack" type="button" aria-label="Quay lại"></button>
       <h2 id="regionName"></h2>
+      <span class="pill" id="coinPill"></span>
       <span class="pill" id="starTotal"></span>
     </div>
+    <div class="maptools" id="mapTools"></div>
     <div id="mapScroll"><div id="mapPath"></div></div>
   </section>
 
@@ -258,15 +344,21 @@ svg{display:block}
       <div class="skills" id="skills"></div>
     </div>
     <div class="card" id="tut" hidden></div>
+    <div id="evban"></div>
   </section>
 
   <section id="scrZoo" class="screen" hidden>
+    <div id="zooStage"><div id="zooWorld"></div></div>
     <div class="bar">
       <button class="icon-btn" id="bZooBack" type="button" aria-label="Quay lại"></button>
       <h2 id="zooTitle"></h2>
       <span class="pill" id="zooCount"></span>
     </div>
-    <div class="card" id="zooHint"></div>
+    <div class="card" id="zooPanel">
+      <p id="zooHint"></p>
+      <div class="zstats" id="zooStats"></div>
+      <div class="zbtns"><button class="btn green" id="bFeed" type="button"></button><button class="btn cream" id="bShop" type="button"></button></div>
+    </div>
   </section>
 
   <div id="floaters"></div>

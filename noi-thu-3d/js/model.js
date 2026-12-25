@@ -40,7 +40,7 @@ export class Board {
   }
 
   place(r, c, props) {
-    const t = { id: this.nextId++, type: -1, r, c, ice: 0, cage: false, stone: false, clock: false, grey: false, ...props };
+    const t = { id: this.nextId++, type: -1, r, c, ice: 0, cage: false, stone: false, clock: false, grey: false, bonus: null, rocky: false, ...props };
     this.g[r][c] = t;
     return t;
   }
@@ -116,11 +116,36 @@ export class Board {
     for (const t of ev.removed) for (const [dr, dc] of DIRS) {
       const n = this.g[t.r + dr] && this.g[t.r + dr][t.c + dc];
       if (!n) continue;
-      if (n.cage) { n.cage = false; ev.freed.push(n); }
+      if (n.cage) { n.cage = false; n.rocky = false; ev.freed.push(n); }
       if (n.grey) { n.grey = false; ev.cleansed.push(n); }
     }
     ev.moved = this.applyGravity();
     return ev;
+  }
+
+  /** Xoá một nhóm ô bất kỳ (kỹ năng Cầu vồng). Trả về sự kiện giống apply(). */
+  removeSet(list) {
+    const ev = { removed: [], cracked: [], freed: [], cleansed: [], moved: [], clocks: 0 };
+    for (const t of list) {
+      if (this.g[t.r][t.c] !== t) continue;
+      this.g[t.r][t.c] = null; ev.removed.push(t);
+      if (t.clock) ev.clocks++;
+    }
+    for (const t of ev.removed) for (const [dr, dc] of DIRS) {
+      const n = this.g[t.r + dr] && this.g[t.r + dr][t.c + dc];
+      if (!n) continue;
+      if (n.cage) { n.cage = false; n.rocky = false; ev.freed.push(n); }
+      if (n.grey) { n.grey = false; ev.cleansed.push(n); }
+    }
+    ev.moved = this.applyGravity();
+    return ev;
+  }
+
+  /** Các ô cùng loại có thể xoá ngay (không băng/lồng/xám), luôn lấy số chẵn. */
+  rainbowSet(type) {
+    const list = this.tiles().filter(t => t.type === type && this.selectable(t) && !t.ice);
+    if (list.length % 2) list.pop();
+    return list;
   }
 
   /** Dồn ô theo hướng trọng lực; đá đứng yên và chia cột/hàng thành từng đoạn. */
@@ -174,7 +199,7 @@ export class Board {
     const released = [];
     if (!this.findMove()) {
       // Bế tắc vì lồng/ô xám: Gió tốt thổi tung chúng ra.
-      for (const t of list) if (t.cage || t.grey) { t.cage = false; t.grey = false; released.push(t); }
+      for (const t of list) if (t.cage || t.grey) { t.cage = false; t.rocky = false; t.grey = false; released.push(t); }
     }
     return { released };
   }

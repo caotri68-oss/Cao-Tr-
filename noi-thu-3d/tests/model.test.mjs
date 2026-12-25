@@ -38,5 +38,19 @@ ok(!d.selectable(cg), 'caged not selectable'); ev = d.apply(p, q); ok(ev.freed.i
 // Đường nối vòng qua mép
 const e = new Board(2, 3); const e1 = e.place(1, 1, { type: 1 }); e.place(1, 2, { type: 9 }); const e2 = e.place(1, 3, { type: 1 });
 ok(!!e.findPath(e1, e2), 'path around edge');
+// Kỹ năng Cầu vồng: xoá cả loại, luôn số chẵn, bỏ qua ô băng/lồng; phá lồng bên cạnh
+const rb = new Board(2, 4);
+const r1 = rb.place(1, 1, { type: 3 }); rb.place(1, 2, { type: 3 }); rb.place(1, 3, { type: 3, ice: 1 }); const r4 = rb.place(2, 1, { type: 3 });
+const rcg = rb.place(2, 2, { type: 5, cage: true, rocky: true });
+const set = rb.rainbowSet(3);
+ok(set.length === 2 && !set.some(x => x.ice), 'rainbow set even, no ice');
+const rev = rb.removeSet(set);
+ok(rev.removed.length === 2 && rev.freed.includes(rcg) && !rcg.cage && !rcg.rocky, 'removeSet frees rocky cage');
+ok(rb.tiles().length === 3, 'removeSet board count');
+// Ô mới có trường bonus/rocky mặc định
+ok(r1.bonus === null && r4.rocky === false, 'tile defaults');
+// Mọi màn đều có khu
+import('../js/levels.js').then(m => { ok(LEVELS.every((_, i) => m.regionOf(i)), 'region for each level'); ok(m.REGIONS.length === 3, '3 regions'); });
+await new Promise(r => setTimeout(r, 50));
 console.log(fail ? `${fail} FAILED` : 'ALL PASSED');
 process.exit(fail ? 1 : 0);
