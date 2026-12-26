@@ -355,11 +355,16 @@ function winLab(g, stars) {
 }
 function sweepPath(path, mid) {
   const g = game, res = g.board.sweep(path);
-  const n = res.bloom.length + res.gems.length + res.ghosts.length;
+  const n = res.bloom.length + res.gems.length + res.ghosts.length + res.keys.length;
   if (!n) return;
   for (const [r, c] of res.bloom) scene.burst(scene.cellPos(r, c).setY(0.4).applyEuler(scene.boardGroup.rotation), '#ff8ec7', 8, 0.6);
   for (const [r, c] of res.gems) scene.burst(scene.cellPos(r, c).setY(0.4).applyEuler(scene.boardGroup.rotation), '#b58cff', 10, 0.8);
   for (const x of res.ghosts) scene.burst(scene.cellPos(x.r, x.c).setY(0.5).applyEuler(scene.boardGroup.rotation), '#d8d4ff', 14, 1);
+  for (const [r, c] of res.keys) scene.burst(scene.cellPos(r, c).setY(0.4).applyEuler(scene.boardGroup.rotation), '#ffd24a', 14, 1);
+  for (const [r, c] of res.gates) scene.burst(scene.cellPos(r, c).setY(0.4).applyEuler(scene.boardGroup.rotation), '#d9a066', 12, 0.8);
+  if (g.goal.kind === 'keys') g.goal.got += res.keys.length;
+  g.score += res.keys.length * 80; g.energy += res.keys.length * 10;
+  if (res.keys.length) { setTimeout(() => sound.gem(3), 60); setTimeout(() => sound.boing(), 260); }
   g.stats.bloom += res.bloom.length; g.stats.gems += res.gems.length; g.stats.ghosts += res.ghosts.length;
   g.score += res.bloom.length * 20 + res.gems.length * 40 + res.ghosts.length * 60;
   g.energy += res.bloom.length * 6 + res.gems.length * 8;
@@ -374,6 +379,7 @@ function sweepPath(path, mid) {
   const parts = [];
   if (res.bloom.length) parts.push('🌸+' + res.bloom.length);
   if (res.gems.length) parts.push('💎+' + res.gems.length);
+  if (res.keys.length) parts.push(res.gates.length ? t('gateOpened') : '🔑+' + res.keys.length);
   if (res.ghosts.length) parts.push(t('ghostCaught', { n: res.ghosts.length * 6 }));
   floater(parts.join('  '), mid.x, mid.y - 70, 'time');
   if (n >= 3) {
@@ -415,8 +421,8 @@ function nextTutorial() {
   if (!key) { if (game.def.guide && !save.tut['guide' + game.li]) setTimeout(startGuide, 500); return; }
   game.tutorial = true;
   const el = $('tut');
-  const ico = { ice: 'ice', stone: 'rock', cage: 'cage', clock: 'clock', boss: 'trum-may', bossqua: 'trum-qua', bossgolem: 'trum-golem', events: 'bc-loc-xoay', gems: 'bc-pha-le', ghost: 'dh-gio', terrain: 'dh-hoa', thorn: 'dh-gai' }[key];
-  el.innerHTML = `${ico ? `<img class="tico" src="${UI(ico)}" alt="">` : face(game.rescueIdx)}<div><p>${esc(t('tut_' + key))}</p><button class="btn green" type="button" id="bTutOk">${t('ok')}</button></div>`;
+  const ico = { ice: 'ice', stone: 'rock', cage: 'cage', clock: 'clock', boss: 'trum-may', bossqua: 'trum-qua', bossgolem: 'trum-golem', events: 'bc-loc-xoay', gems: 'bc-pha-le', ghost: 'dh-gio', terrain: 'dh-hoa', thorn: 'dh-gai', key: 'dh-chia-khoa', portal: 'e:🌀', mirror: 'e:🪞', arrow: 'e:⬆️' }[key];
+  el.innerHTML = `${ico ? (ico.startsWith('e:') ? `<span class="tico emo">${ico.slice(2)}</span>` : `<img class="tico" src="${UI(ico)}" alt="">`) : face(game.rescueIdx)}<div><p>${esc(t('tut_' + key))}</p><button class="btn green" type="button" id="bTutOk">${t('ok')}</button></div>`;
   el.hidden = false;
   $('bTutOk').onclick = () => { el.hidden = true; game.tutorial = false; save.tut[key] = true; persist(); sound.select(); nextTutorial(); };
 }
@@ -449,22 +455,22 @@ function endGuide(matched) {
 
 // Sổ tay luật chơi
 function showRulebook(back) {
-  const rules = [['terrain', 'dh-hoa'], ['gems', 'bc-pha-le'], ['thorn', 'dh-gai'], ['ghost', 'dh-gio'], ['ice', 'ice'], ['stone', 'rock'], ['cage', 'cage'], ['clock', 'clock'], ['boss', 'trum-may']];
-  modal(`<h3>${esc(t('rulebook'))}</h3><div class="rules">${rules.map(([k, ic]) => `<div class="rule"><img src="${UI(ic)}" alt=""><p>${esc(t('tut_' + k))}</p></div>`).join('')}</div>
+  const rules = [['terrain', 'dh-hoa'], ['gems', 'bc-pha-le'], ['thorn', 'dh-gai'], ['ghost', 'dh-gio'], ['key', 'dh-chia-khoa'], ['portal', 'e:🌀'], ['mirror', 'e:🪞'], ['arrow', 'e:⬆️'], ['ice', 'ice'], ['stone', 'rock'], ['cage', 'cage'], ['clock', 'clock'], ['boss', 'trum-may']];
+  modal(`<h3>${esc(t('rulebook'))}</h3><div class="rules">${rules.map(([k, ic]) => `<div class="rule">${ic.startsWith('e:') ? `<span class="emo">${ic.slice(2)}</span>` : `<img src="${UI(ic)}" alt="">`}<p>${esc(t('tut_' + k))}</p></div>`).join('')}</div>
     <div class="btns"><button class="btn green" id="mOk" type="button">${t('ok')}</button></div>`, () => { $('mOk').onclick = back || closeModal; });
 }
 
 function goalProgress() {
   const g = game.goal, b = game.board;
   if (g.kind === 'cages') return 1 - b.cagesLeft() / Math.max(1, game.cagesTotal);
-  if (g.kind === 'gems' || g.kind === 'bloom' || g.kind === 'ghosts') return Math.min(1, g.got / g.need);
+  if (g.kind === 'gems' || g.kind === 'bloom' || g.kind === 'ghosts' || g.kind === 'keys') return Math.min(1, g.got / g.need);
   if (g.kind === 'collect') { const need = g.items.reduce((a, x) => a + x.need, 0); return g.items.reduce((a, x) => a + Math.min(x.need, x.got), 0) / need; }
   return 1 - b.clearableLeft() / Math.max(1, game.total);
 }
 function goalDone() {
   const g = game.goal;
   if (g.kind === 'cages') return game.board.cagesLeft() === 0;
-  if (g.kind === 'gems' || g.kind === 'bloom' || g.kind === 'ghosts') return g.got >= g.need || game.board.clearableLeft() === 0;
+  if (g.kind === 'gems' || g.kind === 'bloom' || g.kind === 'ghosts' || g.kind === 'keys') return g.got >= g.need || game.board.clearableLeft() === 0;
   if (g.kind === 'collect') return g.items.every(x => x.got >= x.need) || game.board.clearableLeft() === 0;
   return game.board.clearableLeft() === 0;
 }
@@ -489,6 +495,7 @@ function renderHud() {
   if (g.goal.kind === 'cages') goalHtml += `<span class="chip goal">${t('goalCages', { n: g.cagesTotal })} · <b>${t('cagesLeft', { a: g.cagesTotal - g.board.cagesLeft(), b: g.cagesTotal })}</b></span>`;
   if (g.goal.kind === 'gems') goalHtml += `<span class="chip goal">${img('bc-pha-le', 'ico')}${t('goalGems')} · <b>${Math.min(g.goal.got, g.goal.need)}/${g.goal.need}</b></span>`;
   if (g.goal.kind === 'bloom') goalHtml += `<span class="chip goal">${img('dh-hoa', 'ico')}${t('goalBloom')} · <b>${Math.min(g.goal.got, g.goal.need)}/${g.goal.need}</b></span>`;
+  if (g.goal.kind === 'keys') goalHtml += `<span class="chip goal">${img('dh-chia-khoa', 'ico')}${t('goalKeys')} · <b>${Math.min(g.goal.got, g.goal.need)}/${g.goal.need}</b></span>`;
   if (g.goal.kind === 'ghosts') goalHtml += `<span class="chip goal">${img('dh-gio', 'ico')}${t('goalGhosts')} · <b>${Math.min(g.goal.got, g.goal.need)}/${g.goal.need}</b></span>`;
   if (g.goal.kind === 'collect') goalHtml += g.goal.items.map(x => `<span class="chip goal">${face(x.type)}<b>${Math.min(x.got, x.need)}/${x.need}</b></span>`).join('');
   if (g.def.boss && g.def.boss.id === 'may') goalHtml += `<span class="tag">${t('greyCreep')} ${g.board.greyCount()}/${g.def.boss.max}</span>`;
@@ -522,18 +529,18 @@ function showPreviewFor(tile) {
   for (const o of b.tiles()) {
     if (o === tile || o.type !== tile.type || !b.selectable(o)) continue;
     const path = b.findPath(tile, o); if (!path) continue;
-    let gem = 0, seed = 0, gh = 0;
+    let gem = 0, seed = 0, gh = 0, key = 0;
     for (const [r, c] of b.pathCells(path)) {
-      const k = b.groundAt(r, c); if (k === 'gem') gem++; else if (k === 'seed') seed++;
+      const k = b.groundAt(r, c); if (k === 'gem') gem++; else if (k === 'seed') seed++; else if (k === 'key') key++;
       if (b.ghosts.some(x => x.r === r && x.c === c)) gh++;
     }
-    items.push({ path, rich: gem + seed + gh > 0, o, gem, seed, gh });
+    items.push({ path, rich: gem + seed + gh + key > 0, o, gem, seed, gh, key });
   }
   scene.showPreview(items);
   for (const it of items) if (it.rich) {
     const p = scene.project(it.o.r, it.o.c, 1.1), el = document.createElement('div');
     el.className = 'pvlabel';
-    el.innerHTML = [it.gem ? `💎${it.gem}` : '', it.seed ? `🌱${it.seed}` : '', it.gh ? `👻${it.gh}` : ''].filter(Boolean).join(' ');
+    el.innerHTML = [it.key ? `🔑${it.key}` : '', it.gem ? `💎${it.gem}` : '', it.seed ? `🌱${it.seed}` : '', it.gh ? `👻${it.gh}` : ''].filter(Boolean).join(' ');
     el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
     $('floaters').appendChild(el);
   }
@@ -555,7 +562,7 @@ function onTap(r, c) {
   const path = g.board.findPath(g.sel, tile);
   if (!path) {
     if (g.sel.type !== tile.type) { scene.shake(tile); sound.wrong(); }
-    else sound.select();
+    else { sound.select(); if (g.board.terrain && g.board.findPath(tile, g.sel)) toast(t('arrowWrong'), 1800); }
     deselect(); g.sel = tile; scene.setSelected(tile, true); showPreviewFor(tile);
     return;
   }
@@ -828,8 +835,9 @@ function win() {
   const story = g.daily || g.li > CHAPTERS[0].to ? '' : (ANIMAL_STORY[getLang()][g.def.rescue] || '');
   setTimeout(() => {
     const unlockHtml = unlock ? `<div class="unlock">${img(CONFIG.skillArt[unlock], 'uimg')}<div><b>${esc(t('skillUnlocked', { skill: t('skill_' + unlock) }))}</b><span>${esc(t('skillDesc_' + unlock))}</span></div></div>` : '';
-    const regionHtml = last && first ? `<p><b>${esc(t('regionDone'))}</b></p><p class="sub">${esc(t('regionDoneSub'))}</p>${chapOpen(CHAPTERS[1]) ? `<p class="sub">${esc(t('chap2Hint'))}</p>` : ''}` : chapEnd && first ? `<p><b>${esc(t('chap2Done'))}</b></p>` : '';
-    const chapUnlockHtml = !g.daily && first && CHAPTERS.some(c => c.unlockAfter === g.li + 1) ? `<p class="unlockchap">${img('bc-pha-le', 'ico')}<b>${esc(t('chapUnlocked', { n: 2, name: nm(CHAPTERS[1].name) }))}</b></p>` : '';
+    const regionHtml = last && first ? `<p><b>${esc(t('regionDone'))}</b></p><p class="sub">${esc(t('regionDoneSub'))}</p>${chapOpen(CHAPTERS[1]) ? `<p class="sub">${esc(t('chap2Hint'))}</p>` : ''}` : chapEnd && first ? `<p><b>${esc(t('chap' + chap.id + 'Done'))}</b></p>` : '';
+    const newChap = !g.daily && first ? CHAPTERS.find(c => c.unlockAfter === g.li + 1) : null;
+    const chapUnlockHtml = newChap ? `<p class="unlockchap">${img(newChap.badge, 'ico')}<b>${esc(t('chapUnlocked', { n: newChap.id, name: nm(newChap.name) }))}</b></p>` : '';
     const bossHtml = g.def.boss ? `<p class="bossbeat">${img('trum-' + g.def.boss.id + '-thua')}<b>${esc(t('bossBeat', { name: nm(BOSSES[g.def.boss.id]) }))}</b></p>` : '';
     const title = g.daily ? t('dailyWin') : g.li > CHAPTERS[0].to ? t('chapWin', { n: g.li + 1 }) : t('rescueTitle', { name: animalName(g.rescueIdx) });
     modal(`<div class="starrow">${[0, 1, 2].map(k => ICON.star(GOLD).replace('<svg', `<svg class="${k < stars ? 'on' : 'off'}" style="animation-delay:${0.25 + k * 0.28}s"`)).join('')}</div>

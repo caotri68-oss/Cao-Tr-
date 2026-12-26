@@ -724,13 +724,14 @@ export class Scene3D {
     this.views.set(t.id, v);
     // Bàn địa hình: ô giấu pha lê/hạt giống có dấu le lói ở góc
     const b = this.curBoard, under = b && b.terrain ? b.groundAt(t.r, t.c) : null;
-    if (under === 'gem' || under === 'seed') {
+    if (under === 'gem' || under === 'seed' || under === 'key') {
       if (!this.markMats) this.markMats = {
         gem: new THREE.SpriteMaterial({ map: uiTex('bc-pha-le'), toneMapped: false, transparent: true }),
         seed: new THREE.SpriteMaterial({ map: uiTex('dh-hat'), toneMapped: false, transparent: true }),
+        key: new THREE.SpriteMaterial({ map: uiTex('dh-chia-khoa'), toneMapped: false, transparent: true }),
       };
       let mk;
-      if (under === 'gem') { mk = new THREE.Sprite(this.markMats.gem); mk.scale.setScalar(0.32); }
+      if (under === 'gem' || under === 'key') { mk = new THREE.Sprite(this.markMats[under]); mk.scale.setScalar(0.32); }
       else { mk = new THREE.Sprite(this.markMats.seed); mk.scale.setScalar(0.3); }
       mk.position.set(0.3, TILE_TOP + 0.1, 0.3); mk.renderOrder = 6;
       grp.add(mk); v.mark = mk; v.markKind = under;
@@ -798,17 +799,67 @@ export class Scene3D {
 
   // ---------- Bàn địa hình: hạt giống, hoa, pha lê, bụi gai, Gió Xám bé ----------
   makeGround(kind) {
+    if (/^(portal|mirror|arrow|gate)/.test(kind)) return this.makeDevice(kind);
     // Hình vẽ bộ F1 (ChatGPT): đứng trên mặt đất, chân hình chạm đất
-    const art = { seed: 'dh-hat', flower: 'dh-hoa', thorn: 'dh-gai', gem: 'bc-pha-le' }[kind];
+    const art = { seed: 'dh-hat', flower: 'dh-hoa', thorn: 'dh-gai', gem: 'bc-pha-le', key: 'dh-chia-khoa' }[kind];
     if (!this.groundMats) this.groundMats = {};
     if (!this.groundMats[art]) this.groundMats[art] = new THREE.SpriteMaterial({ map: uiTex(art), toneMapped: false, transparent: true });
     const g = new THREE.Group(), sp = new THREE.Sprite(this.groundMats[art]);
     sp.center.set(0.5, 0.1); sp.renderOrder = 3;
-    sp.scale.setScalar({ seed: 0.8, flower: 0.9, thorn: 0.95, gem: 0.85 }[kind] || 0.8);
-    sp.position.y = kind === 'gem' ? 0.12 : 0.02;
-    g.add(sp); if (kind === 'gem') g.userData.bob = sp;
+    sp.scale.setScalar({ seed: 0.8, flower: 0.9, thorn: 0.95, gem: 0.85, key: 0.75 }[kind] || 0.8);
+    sp.position.y = kind === 'gem' || kind === 'key' ? 0.12 : 0.02;
+    g.add(sp); if (kind === 'gem' || kind === 'key') g.userData.bob = sp;
     return g;
   }
+  // Khối 3D cho cổng dịch chuyển, gương, mũi tên, cổng gỗ (chờ hình vẽ F2 thì thay)
+  portalTex() {
+    if (this._ptex) return this._ptex;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d');
+    const gr = x.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.5, '#cfe8ff'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+    x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = 6; x.beginPath();
+    for (let a = 0; a < 12; a += 0.1) { const r = a * 4.6; x.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } x.stroke();
+    this._ptex = new THREE.CanvasTexture(cv); this._ptex.colorSpace = THREE.SRGBColorSpace; return this._ptex;
+  }
+  makeDevice(kind) {
+    const g = new THREE.Group();
+    const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.45, ...o });
+    if (kind.startsWith('portal')) {
+      const col = { portalA: '#3fa9ff', portalB: '#ff9a2e', portalC: '#3fdc7c', portalD: '#ff5fb3' }[kind];
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.07, 10, 28), M(col, { emissive: col, emissiveIntensity: 0.7 }));
+      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.08;
+      const disk = new THREE.Mesh(new THREE.CircleGeometry(0.3, 24), new THREE.MeshBasicMaterial({ map: this.portalTex(), color: col, transparent: true, opacity: 0.85, toneMapped: false, depthWrite: false }));
+      disk.rotation.x = -Math.PI / 2; disk.position.y = 0.07;
+      g.add(ring, disk); g.userData.spin = disk;
+    } else if (kind.startsWith('mirror')) {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.16), M('#a8743f'));
+      base.position.y = 0.04;
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.42, 0.05), M('#dff4ff', { metalness: 0.9, roughness: 0.08, emissive: '#7fc8ff', emissiveIntensity: 0.25 }));
+      glass.position.y = 0.3;
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.48, 0.03), M('#c98d4b')); frame.position.set(0, 0.3, -0.03);
+      const holder = new THREE.Group(); holder.add(base, frame, glass);
+      // '/' : nối góc dưới-trái ↔ trên-phải trên màn hình (r tăng = xuống dưới)
+      holder.rotation.y = kind === 'mirror/' ? Math.PI / 4 : -Math.PI / 4;
+      g.add(holder); holder.scale.setScalar(1.45);
+    } else if (kind.startsWith('arrow')) {
+      const mat = M('#3fbf4a', { emissive: '#1f8f2a', emissiveIntensity: 0.35 });
+      const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.36, 0.05, 20), M('#f3e2bf')); plate.position.y = 0.025;
+      const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, 0.3), mat); shaft.position.set(0, 0.08, 0.06);
+      const head = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.26, 3), mat); head.rotation.x = -Math.PI / 2; head.position.set(0, 0.08, -0.16); head.scale.y = 1;
+      const arr = new THREE.Group(); arr.add(shaft, head);
+      arr.rotation.y = { arrowU: 0, arrowD: Math.PI, arrowL: Math.PI / 2, arrowR: -Math.PI / 2 }[kind];
+      g.add(plate, arr); g.userData.arrow = arr;
+    } else if (kind === 'gate' || kind === 'gateOpen') {
+      const wood = M('#9a6233');
+      for (let i = -1; i <= 1; i++) { const pk = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.6, 0.08), wood); pk.position.set(i * 0.19, 0.3, 0); g.add(pk); }
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.1, 0.1), M('#7b4a22')); bar.position.y = 0.38; g.add(bar);
+      if (kind === 'gate') { const lock = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.12), M('#ffc83d', { metalness: 0.6, roughness: 0.3, emissive: '#a07000', emissiveIntensity: 0.3 })); lock.position.set(0, 0.3, 0.08); g.add(lock); }
+      if (kind === 'gateOpen') g.children.forEach(o => { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.45; });
+      const outer = new THREE.Group(); outer.add(g); g.scale.set(1.45, kind === 'gateOpen' ? 0.3 : 1.45, 1.45); return outer;
+    }
+    return g;
+  }
+
   syncGround(board, instant) {
     const grp = this.boardGroup; if (!grp) return;
     for (const [k, o] of this.groundObjs) {
@@ -816,7 +867,8 @@ export class Scene3D {
       if (kind === o.kind) continue;
       this.groundObjs.delete(k);
       const obj = o.obj, p0 = obj.position.y;
-      if (o.kind === 'gem') this.tween(420, q => { obj.position.y = p0 + q * 1.2; obj.scale.setScalar(1 + q * 0.5); }, () => grp.remove(obj));
+      if (o.kind === 'gate') { this.tween(500, q => { obj.scale.y = 1 - q * 0.9; obj.rotation.y = q * 1.2; }, () => grp.remove(obj)); continue; }
+      if (o.kind === 'gem' || o.kind === 'key') this.tween(420, q => { obj.position.y = p0 + q * 1.2; obj.scale.setScalar(1 + q * 0.5); }, () => grp.remove(obj));
       else { const b0 = obj.scale.x; this.tween(200, q => obj.scale.setScalar(b0 * (1 - q) + 0.001), () => grp.remove(obj)); }
     }
     for (const [k, kind] of board.ground) {
@@ -850,7 +902,8 @@ export class Scene3D {
       const k = 0.5 + 0.5 * Math.sin(time * 3.2 + v.tile.id);
       v.mark.scale.setScalar(0.28 + k * 0.08);
     }
-    for (const { kind, obj } of this.groundObjs.values()) if (kind === 'gem' && obj.userData.bob) obj.userData.bob.position.y = 0.12 + Math.sin(time * 3 + obj.position.x) * 0.05;
+    for (const { obj } of this.groundObjs.values()) { if (obj.userData.spin) obj.userData.spin.rotation.z = time * 2.5; if (obj.userData.arrow) obj.userData.arrow.position.y = Math.sin(time * 4) * 0.03; }
+    for (const { kind, obj } of this.groundObjs.values()) if ((kind === 'gem' || kind === 'key') && obj.userData.bob) obj.userData.bob.position.y = 0.12 + Math.sin(time * 3 + obj.position.x) * 0.05;
     for (const sp of this.ghostObjs.values()) {
       const tg = sp.userData.target; if (!tg) continue;
       sp.position.x += (tg.x - sp.position.x) * Math.min(1, dt * 5); sp.position.z += (tg.z - sp.position.z) * Math.min(1, dt * 5);
@@ -909,10 +962,18 @@ export class Scene3D {
   }
 
   // ---------- hiệu ứng nối ----------
-  showPath(path) {
-    const pts = path.map(([r, c]) => { const p = this.cellPos(r, c); p.y = TILE_TOP + LIFT + 0.1; return p; });
+  // Đường cong cho đường nối; đoạn qua cổng dịch chuyển vẽ thành vòng cung nhảy
+  pathCurve(path, y) {
+    const pts = path.map(([r, c]) => { const p = this.cellPos(r, c); p.y = y; return p; });
     const curve = new THREE.CurvePath();
-    for (let i = 0; i < pts.length - 1; i++) curve.add(new THREE.LineCurve3(pts[i], pts[i + 1]));
+    for (let i = 0; i < pts.length - 1; i++) {
+      if (path[i + 1][2] === 'j') { const m = pts[i].clone().add(pts[i + 1]).multiplyScalar(0.5); m.y += 1.6 + pts[i].distanceTo(pts[i + 1]) * 0.15; curve.add(new THREE.QuadraticBezierCurve3(pts[i], m, pts[i + 1])); }
+      else curve.add(new THREE.LineCurve3(pts[i], pts[i + 1]));
+    }
+    return { curve, pts };
+  }
+  showPath(path) {
+    const { curve, pts } = this.pathCurve(path, TILE_TOP + LIFT + 0.1);
     const segs = Math.max(8, pts.length * 10);
     const inner = new THREE.Mesh(new THREE.TubeGeometry(curve, segs, 0.06, 6, false),
       new THREE.MeshBasicMaterial({ color: '#fffbe0', transparent: true, depthWrite: false, toneMapped: false }));
@@ -936,9 +997,7 @@ export class Scene3D {
     this.clearPreview(); if (!this.boardGroup) return;
     this.previewObjs = [];
     for (const { path, rich } of paths) {
-      const pts = path.map(([r, c]) => { const p = this.cellPos(r, c); p.y = TILE_TOP + 0.12; return p; });
-      const curve = new THREE.CurvePath();
-      for (let i = 0; i < pts.length - 1; i++) curve.add(new THREE.LineCurve3(pts[i], pts[i + 1]));
+      const { curve, pts } = this.pathCurve(path, TILE_TOP + 0.12);
       const m = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(8, pts.length * 10), rich ? 0.07 : 0.045, 6, false),
         new THREE.MeshBasicMaterial({ color: rich ? '#ffd24a' : '#ffffff', transparent: true, opacity: rich ? 0.75 : 0.4, depthWrite: false, toneMapped: false }));
       m.renderOrder = 5; this.boardGroup.add(m); this.previewObjs.push(m);

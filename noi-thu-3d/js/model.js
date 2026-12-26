@@ -35,7 +35,50 @@ export class Board {
 
   key(r, c) { return r * (this.C + 2) + c; }
   groundAt(r, c) { return this.ground.get(this.key(r, c)) || null; }
-  blocked(r, c) { return !!this.g[r][c] || this.groundAt(r, c) === 'thorn'; }
+  blocked(r, c) { const k = this.groundAt(r, c); return !!this.g[r][c] || k === 'thorn' || k === 'gate'; }
+  // Chương 3–4: cổng dịch chuyển (portalA↔B, portalC↔D), gương (mirror/ mirror\\), mũi tên một chiều (arrowU/D/L/R)
+  get special() { for (const k of this.ground.values()) if (k.startsWith('portal') || k.startsWith('mirror') || k.startsWith('arrow')) return true; return false; }
+  portalPartner(kind) {
+    const want = { portalA: 'portalB', portalB: 'portalA', portalC: 'portalD', portalD: 'portalC' }[kind];
+    for (const [k, v] of this.ground) if (v === want) return [Math.floor(k / (this.C + 2)), k % (this.C + 2)];
+    return null;
+  }
+
+  /**
+   * Tìm mọi đường từ a tới b (đi theo chiều a → b) khi bàn có cổng dịch chuyển / gương / mũi tên.
+   * Gấp tối đa 2 lần; gương bẻ góc miễn phí; cổng dịch chuyển giữ hướng, không tính gấp; mũi tên chỉ cho đi đúng chiều.
+   * Điểm nhảy cổng đánh dấu [r, c, 'j'].
+   */
+  specialPath(a, b) {
+    const H = this.R + 2, W = this.C + 2;
+    const AR = { arrowU: 0, arrowD: 1, arrowL: 2, arrowR: 3 };
+    const MIR = { 'mirror/': [3, 2, 1, 0], 'mirror\\': [2, 3, 0, 1] }; // hướng ra theo hướng vào (U,D,L,R)
+    let best = null, bestV = -1, bestL = 1e9, steps = 0;
+    const visit = (r, c, d, turns, pts, seen, len) => {
+      if (++steps > 60000) return;
+      const nr = r + DIRS[d][0], nc = c + DIRS[d][1];
+      if (nr < 0 || nr >= H || nc < 0 || nc >= W) return;
+      if (nr === b.r && nc === b.c) {
+        const p = [...pts, [nr, nc]], cells = this.pathCells(p), v = this.pathValue(cells);
+        if (v > bestV || (v === bestV && cells.length < bestL)) { best = p; bestV = v; bestL = cells.length; }
+        return;
+      }
+      if (this.blocked(nr, nc) || len > 4 * (H + W)) return;
+      const sk = (nr * W + nc) * 4 + d; if (seen.has(sk)) return;
+      const kind = this.groundAt(nr, nc) || '';
+      const seen2 = new Set(seen); seen2.add(sk);
+      if (kind in AR) { if (AR[kind] !== d) return; visit(nr, nc, d, turns, pts, seen2, len + 1); return; }
+      if (kind in MIR) { const nd = MIR[kind][d]; visit(nr, nc, nd, turns, [...pts, [nr, nc]], seen2, len + 1); return; }
+      if (kind.startsWith('portal')) {
+        const q = this.portalPartner(kind);
+        if (q && !this.g[q[0]][q[1]]) { visit(q[0], q[1], d, turns, [...pts, [nr, nc], [q[0], q[1], 'j']], seen2, len + 1); return; }
+      }
+      visit(nr, nc, d, turns, pts, seen2, len + 1);
+      if (turns < 2) for (const nd of (d < 2 ? [2, 3] : [0, 1])) visit(nr, nc, nd, turns + 1, [...pts, [nr, nc]], seen2, len + 1);
+    };
+    for (let d = 0; d < 4; d++) visit(a.r, a.c, d, 0, [[a.r, a.c]], new Set(), 0);
+    return best;
+  }
 
   clone() {
     const b = new Board(this.R, this.C);
@@ -67,7 +110,7 @@ export class Board {
   /** Đường nối gấp khúc tối đa 2 lần. Trả về danh sách điểm gấp [[r,c],...] hoặc null. */
   findPath(a, b) {
     if (!a || !b || a === b || a.type !== b.type) return null;
-    if (this.terrain) return this.bestPath(a, b);
+    if (this.terrain) return this.special ? this.specialPath(a, b) : this.bestPath(a, b);
     const H = this.R + 2, W = this.C + 2, g = this.g;
     const seen = new Set([a.r * W + a.c]);
     let frontier = [{ r: a.r, c: a.c, path: [[a.r, a.c]] }];
@@ -120,6 +163,7 @@ export class Board {
   pathCells(p) {
     const out = [];
     for (let i = 0; i + 1 < p.length; i++) {
+      if (p[i + 1][2] === 'j') { out.push([p[i + 1][0], p[i + 1][1]]); continue; }
       const [r1, c1] = p[i], [r2, c2] = p[i + 1], dr = Math.sign(r2 - r1), dc = Math.sign(c2 - c1);
       let r = r1, c = c1;
       while (r !== r2 || c !== c2) { r += dr; c += dc; out.push([r, c]); }
@@ -132,7 +176,7 @@ export class Board {
     let v = 0;
     for (const [r, c] of cells) {
       const k = this.groundAt(r, c);
-      if (k === 'seed') v += 2; else if (k === 'gem') v += 3;
+      if (k === 'seed') v += 2; else if (k === 'gem') v += 3; else if (k === 'key') v += 5;
       if (this.ghosts.some(x => x.r === r && x.c === c)) v += 4;
     }
     return v;
@@ -140,12 +184,19 @@ export class Board {
 
   /** Đường nối quét qua mặt đất: hạt nở hoa, nhặt pha lê, bắt Gió Xám bé. */
   sweep(path) {
-    const res = { bloom: [], gems: [], ghosts: [] };
+    const res = { bloom: [], gems: [], ghosts: [], keys: [], gates: [] };
     if (!this.terrain) return res;
     for (const [r, c] of this.pathCells(path)) {
       const k = this.key(r, c), kind = this.ground.get(k);
       if (kind === 'seed') { this.ground.set(k, 'flower'); res.bloom.push([r, c]); }
       else if (kind === 'gem') { this.ground.delete(k); res.gems.push([r, c]); }
+      else if (kind === 'key') {
+        this.ground.delete(k); res.keys.push([r, c]);
+        // mỗi chìa mở cổng gỗ gần nhất
+        let gk = null, gd = 1e9;
+        for (const [k2, v2] of this.ground) if (v2 === 'gate') { const r2 = Math.floor(k2 / (this.C + 2)), c2 = k2 % (this.C + 2), d = Math.abs(r2 - r) + Math.abs(c2 - c); if (d < gd) { gd = d; gk = k2; } }
+        if (gk != null) { this.ground.set(gk, 'gateOpen'); res.gates.push([Math.floor(gk / (this.C + 2)), gk % (this.C + 2)]); }
+      }
       const gi = this.ghosts.findIndex(x => x.r === r && x.c === c);
       if (gi >= 0) res.ghosts.push(...this.ghosts.splice(gi, 1));
     }
@@ -180,6 +231,8 @@ export class Board {
       for (const [a, b] of pairs) {
         const path = this.findPath(a, b);
         if (path) return { a, b, path };
+        const back = this.findPath(b, a);
+        if (back) return { a: b, b: a, path: back };
       }
     }
     return null;
@@ -358,10 +411,28 @@ export function generateLevel(def, rand, animalCount = 24) {
       const spots = shuffleInPlace([...holeCells, ...ring.slice(rp)], rand); let sp = 0;
       for (let i = 0; i < (T.seedsOut || 0); i++) { const [r, c] = spots[sp++]; b.ground.set(b.key(r, c), 'seed'); }
       for (let i = 0; i < (T.gemsOut || 0); i++) { const [r, c] = spots[sp++]; b.ground.set(b.key(r, c), 'gem'); }
-      for (let i = 0; i < (T.ghosts || 0); i++) { const [r, c] = spots[sp++]; b.ghosts.push({ id: i + 1, r, c }); }
+      for (let i = 0; i < (T.keys || 0) && q < under.length; i++) { const t = under[q++]; b.ground.set(b.key(t.r, t.c), 'key'); }
+      for (let i = 0; i < (T.keysOut || 0); i++) { const [r, c] = spots[sp++]; b.ground.set(b.key(r, c), 'key'); }
+      // cổng gỗ: chặn các đường vòng trên mép bàn (mỗi chìa mở 1 cổng)
+      const ringFree = ring.slice(rp).filter(([r, c]) => !b.ground.has(b.key(r, c)) && !spots.slice(0, sp).some(([x, y]) => x === r && y === c));
+      for (let i = 0; i < (T.gates || 0) && ringFree.length; i++) { const [r, c] = ringFree.pop(); b.ground.set(b.key(r, c), 'gate'); }
+      const freeSpot = () => { while (sp < spots.length) { const [r, c] = spots[sp++]; if (!b.ground.has(b.key(r, c))) return [r, c]; } return null; };
+      // cổng dịch chuyển: cặp A/B ở hai mép đối diện
+      const side = ([r, c]) => (r === 0 ? 0 : r === def.rows + 1 ? 1 : c === 0 ? 2 : c === def.cols + 1 ? 3 : 4);
+      for (let i = 0; i < (T.portals || 0); i++) {
+        const opts = ring.filter(([r, c]) => !b.ground.has(b.key(r, c)) && side([r, c]) < 4 && !((r === 0 || r === def.rows + 1) && (c === 0 || c === def.cols + 1)));
+        const p1 = opts[Math.floor(rand() * opts.length)]; if (!p1) break;
+        const opp = { 0: 1, 1: 0, 2: 3, 3: 2 }[side(p1)];
+        const o2 = opts.filter(x => side(x) === opp); const p2 = o2[Math.floor(rand() * o2.length)]; if (!p2) break;
+        b.ground.set(b.key(...p1), i ? 'portalC' : 'portalA'); b.ground.set(b.key(...p2), i ? 'portalD' : 'portalB');
+      }
+      for (let i = 0; i < (T.mirrors || 0); i++) { const s2 = freeSpot(); if (s2) b.ground.set(b.key(...s2), rand() < 0.5 ? 'mirror/' : 'mirror\\'); }
+      for (let i = 0; i < (T.arrows || 0); i++) { const s2 = freeSpot(); if (s2) b.ground.set(b.key(...s2), ['arrowU', 'arrowD', 'arrowL', 'arrowR'][Math.floor(rand() * 4)]); }
+      for (let i = 0; i < (T.ghosts || 0); i++) { const s2 = freeSpot(); if (s2) b.ghosts.push({ id: i + 1, r: s2[0], c: s2[1] }); }
     }
 
     let goal = { kind: 'clear' };
+    if (def.goal === 'keys') goal = { kind: 'keys', need: def.need, got: 0 };
     if (def.goal === 'gems' || def.goal === 'bloom' || def.goal === 'ghosts') goal = { kind: def.goal, need: def.need, got: 0 };
     if (def.goal === 'cages') goal = { kind: 'cages', need: def.cages };
     if (def.goal === 'collect') {
