@@ -53,3 +53,17 @@ export const BOSSES = {
   golem: { vi: 'Golem Đá', en: 'Rock Golem' },
   may: { vi: 'Vua Mây Xám', en: 'Grey Cloud King' },
 };
+
+// Phòng thí nghiệm: Bàn địa hình. Đường nối quét qua mặt đất (cả mép ngoài bàn).
+export const LAB = [
+  { name: { vi: 'Gieo hoa', en: 'Plant flowers' }, rescue: 'bunny', rows: 8, cols: 6, types: 8, time: 150,
+    terrain: { seeds: 14, seedsOut: 4 }, tutorial: 'terrain' },
+  { name: { vi: 'Săn pha lê', en: 'Crystal hunt' }, rescue: 'fox', rows: 8, cols: 7, types: 10, time: 150,
+    terrain: { gems: 9, gemsOut: 3, seeds: 6 }, goal: 'gems', need: 7, tutorial: 'gems' },
+  { name: { vi: 'Lối gai', en: 'Thorny paths' }, rescue: 'koala', rows: 9, cols: 7, types: 10, time: 170,
+    terrain: { gems: 8, gemsOut: 2, thorns: 12, holes: 3 }, goal: 'gems', need: 6, tutorial: 'thorn' },
+  { name: { vi: 'Vườn hoa nở', en: 'Blooming garden' }, rescue: 'bee', rows: 9, cols: 7, types: 11, time: 170,
+    terrain: { seeds: 20, seedsOut: 4, thorns: 8, holes: 3 }, goal: 'bloom', need: 14 },
+  { name: { vi: 'Bắt Gió Xám', en: 'Catch the Grey Wisps' }, rescue: 'panda', rows: 9, cols: 7, types: 11, time: 180,
+    terrain: { ghosts: 5, gems: 6, thorns: 6, holes: 4 }, goal: 'ghosts', need: 5, tutorial: 'ghost' },
+];

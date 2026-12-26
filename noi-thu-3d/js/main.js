@@ -1,6 +1,6 @@
 // Điều khiển game: màn hình, luật thời gian, điểm, kỹ năng, biến cố, trùm, phần thưởng, Vườn Thú, lưu tiến trình.
 import { CONFIG, animalIndex } from './config.js';
-import { LEVELS, REGIONS, regionOf, BOSSES } from './levels.js';
+import { LEVELS, REGIONS, regionOf, BOSSES, LAB } from './levels.js';
 import { generateLevel, makeRng, shuffleInPlace } from './model.js';
 import { t, setLang, getLang, detectLang, ANIMAL_STORY } from './i18n.js';
 import { Sound } from './audio.js';
@@ -24,7 +24,7 @@ const heartIco = () => img('tim', 'ico');
 // ---------- lưu trữ ----------
 const save = (() => {
   const def = { lang: detectLang(), sfx: true, music: true, vib: true, quality: 'auto', stars: [], best: [], story: false, tut: {},
-    coins: 0, hearts: 0, deco: {}, fed: '', streak: 0, daily: {}, chestDay: '', strayDay: '', seenRegion: {} };
+    coins: 0, hearts: 0, deco: {}, fed: '', streak: 0, daily: {}, chestDay: '', strayDay: '', seenRegion: {}, lab: {} };
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s ? { ...def, ...s } : def; } catch (e) { return def; }
 })();
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* trình duyệt chặn lưu */ } };
@@ -205,7 +205,9 @@ function showMap() {
   // Nút thử thách ngày + rương mỗi ngày
   const dDone = save.daily[today] > 0, chestOpen = save.chestDay === today;
   $('mapTools').innerHTML = `<button class="tool ${dDone ? 'done' : ''}" id="bDaily" type="button">${img('lich-ngay')}<span>${esc(t('daily'))}</span>${dDone ? '<b>✓</b>' : ''}</button>
-    <button class="tool ${chestOpen ? 'done' : 'glow'}" id="bChest" type="button">${img(chestOpen ? 'ruong-mo' : 'ruong-dong')}<span>${esc(t('dailyChest'))}</span>${chestOpen ? '<b>✓</b>' : ''}</button>`;
+    <button class="tool ${chestOpen ? 'done' : 'glow'}" id="bChest" type="button">${img(chestOpen ? 'ruong-mo' : 'ruong-dong')}<span>${esc(t('dailyChest'))}</span>${chestOpen ? '<b>✓</b>' : ''}</button>
+    <button class="tool lab" id="bLab" type="button">${img('bc-pha-le')}<span>${esc(t('lab'))}</span><b class="new">${esc(t('newTag'))}</b></button>`;
+  $('bLab').onclick = () => { sound.select(); showLab(); };
   $('bDaily').onclick = () => { sound.select(); if (dDone) { toast(t('dailyDone')); return; } startDaily(); };
   $('bChest').onclick = () => {
     if (chestOpen) { toast(t('dailyDone')); return; }
@@ -287,6 +289,77 @@ function dailyDef() {
 }
 function startDaily() { const d = dailyDef(); startGame({ li: -1, daily: true, ...d }); }
 
+// ---------- Phòng thí nghiệm: Bàn địa hình ----------
+function showLab() {
+  const list = LAB.map((d, i) => {
+    const st = save.lab[i] || 0, open = i === 0 || save.lab[i - 1] > 0;
+    return `<button class="labitem ${open ? '' : 'locked'}" data-i="${i}" type="button" ${open ? '' : 'disabled'}>
+      <b>${i + 1}</b><span>${esc(nm(d.name))}</span><i>${[0, 1, 2].map(k => ICON.star(k < st ? GOLD : '#d9cdb5')).join('')}</i></button>`;
+  }).join('');
+  modal(`<h3>${esc(t('labTitle'))}</h3><p class="sub">${esc(t('labSub'))}</p><div class="lablist">${list}</div>
+    <div class="btns"><button class="btn cream" id="mClose" type="button">${t('back')}</button></div>`, root => {
+    root.querySelectorAll('.labitem:not(.locked)').forEach(b => b.onclick = () => startLab(+b.dataset.i));
+    $('mClose').onclick = () => { closeModal(); };
+  });
+}
+function startLab(i) {
+  const def = LAB[i];
+  startGame({ li: -1, lab: i, def, region: REGIONS[0], rescueIdx: animalIndex(def.rescue) });
+}
+function winLab(g, stars) {
+  const first = !(save.lab[g.lab] > 0);
+  save.lab[g.lab] = Math.max(save.lab[g.lab] || 0, stars);
+  const coins = stars * 3 + (first ? 10 : 0); addCoins(coins);
+  scene.setColorTarget(1); scene.celebrate(g.rescueIdx, k => sound.firework(k)); sound.win(); vibrate(40);
+  renderHud();
+  const more = g.lab < LAB.length - 1;
+  setTimeout(() => {
+    modal(`<div class="starrow">${[0, 1, 2].map(k => ICON.star(GOLD).replace('<svg', `<svg class="${k < stars ? 'on' : 'off'}" style="animation-delay:${0.25 + k * 0.28}s"`)).join('')}</div>
+      <div class="hero"><i class="rays"></i>${face(g.rescueIdx, 'face bigface')}</div>
+      <h3>${esc(t('labWin'))}</h3>
+      <p class="labstats">${img('bc-pha-le', 'ico')}<b>${g.stats.gems}</b> · 🌸 <b>${g.stats.bloom}</b>${g.stats.ghosts ? ` · ${img('cloud', 'ico')}<b>${g.stats.ghosts}</b>` : ''}</p>
+      <p class="sub">${t('score')}: <b>${g.score.toLocaleString()}</b></p>
+      <p class="coinline">${coinIco()}<b>${esc(t('coinsGot', { n: coins }))}</b></p>
+      ${more ? '' : `<p class="sub">${esc(t('labDone'))}</p>`}
+      <div class="btns">
+        ${more ? `<button class="btn green" id="mNext" type="button">${t('next')}</button>` : ''}
+        <button class="btn cream" id="mLab" type="button">${esc(t('lab'))}</button>
+        <button class="btn cream" id="mMap" type="button">${t('toMap')}</button>
+      </div>`, () => {
+      [0, 1, 2].forEach(k => k < stars && setTimeout(() => sound.star(k), 420 + k * 280));
+      paperRain(scene.quality === 'low' ? 24 : 48);
+      if ($('mNext')) $('mNext').onclick = () => startLab(g.lab + 1);
+      $('mLab').onclick = () => { showMap(); showLab(); }; $('mMap').onclick = showMap;
+    });
+  }, 1400);
+}
+function sweepPath(path, mid) {
+  const g = game, res = g.board.sweep(path);
+  const n = res.bloom.length + res.gems.length + res.ghosts.length;
+  if (!n) return;
+  for (const [r, c] of res.bloom) scene.burst(scene.cellPos(r, c).setY(0.4).applyEuler(scene.boardGroup.rotation), '#ff8ec7', 8, 0.6);
+  for (const [r, c] of res.gems) scene.burst(scene.cellPos(r, c).setY(0.4).applyEuler(scene.boardGroup.rotation), '#b58cff', 10, 0.8);
+  for (const x of res.ghosts) scene.burst(scene.cellPos(x.r, x.c).setY(0.5).applyEuler(scene.boardGroup.rotation), '#d8d4ff', 14, 1);
+  g.stats.bloom += res.bloom.length; g.stats.gems += res.gems.length; g.stats.ghosts += res.ghosts.length;
+  g.score += res.bloom.length * 20 + res.gems.length * 40 + res.ghosts.length * 60;
+  g.energy += res.bloom.length * 6 + res.gems.length * 8;
+  if (res.ghosts.length) { g.time = Math.min(g.timeMax + 30, g.time + 6 * res.ghosts.length); g.timeMax = Math.max(g.timeMax, g.time); }
+  if (g.goal.kind === 'gems') g.goal.got += res.gems.length;
+  if (g.goal.kind === 'bloom') g.goal.got += res.bloom.length;
+  if (g.goal.kind === 'ghosts') g.goal.got += res.ghosts.length;
+  scene.syncGround(g.board);
+  sound.free();
+  const parts = [];
+  if (res.bloom.length) parts.push('🌸+' + res.bloom.length);
+  if (res.gems.length) parts.push('💎+' + res.gems.length);
+  if (res.ghosts.length) parts.push(t('ghostCaught', { n: res.ghosts.length * 6 }));
+  floater(parts.join('  '), mid.x, mid.y - 70, 'time');
+  if (n >= 3) {
+    g.time = Math.min(g.timeMax + 30, g.time + 3); g.timeMax = Math.max(g.timeMax, g.time);
+    setTimeout(() => floater(t('goldPath'), mid.x, mid.y - 120, 'combo'), 250);
+  }
+}
+
 function startGame(start) {
   closeModal(); stopZoo();
   const { def, region, rescueIdx, li, daily } = start;
@@ -294,7 +367,7 @@ function startGame(start) {
   const charges = {};
   for (const k of Object.keys(CONFIG.skills)) charges[k] = skillUnlocked(k) ? CONFIG.skills[k].charges : 0;
   game = {
-    start, li, def, daily: !!daily, relax: !!save.relax && !daily, region, board: gen.board, goal: gen.goal, rescueIdx, score: 0,
+    start, li, def, daily: !!daily, lab: start.lab ?? null, stats: { bloom: 0, gems: 0, ghosts: 0 }, ghostTimer: 0, relax: !!save.relax && !daily, region, board: gen.board, goal: gen.goal, rescueIdx, score: 0,
     time: def.time, timeMax: def.time, sel: null, combo: 0, lastMatch: 0, energy: 0, charges,
     shuffles: CONFIG.shufflesPerLevel, targeting: null, greyTimer: 0, over: false, paused: false, busy: false,
     total: gen.board.clearableLeft(), cagesTotal: gen.board.cagesLeft(), tutorial: false, tutQueue: [],
@@ -320,7 +393,7 @@ function nextTutorial() {
   if (!key) return;
   game.tutorial = true;
   const el = $('tut');
-  const ico = { ice: 'ice', stone: 'rock', cage: 'cage', clock: 'clock', boss: 'trum-may', bossqua: 'trum-qua', bossgolem: 'trum-golem', events: 'bc-loc-xoay' }[key];
+  const ico = { ice: 'ice', stone: 'rock', cage: 'cage', clock: 'clock', boss: 'trum-may', bossqua: 'trum-qua', bossgolem: 'trum-golem', events: 'bc-loc-xoay', gems: 'bc-pha-le', ghost: 'cloud' }[key];
   el.innerHTML = `${ico ? `<img class="tico" src="${UI(ico)}" alt="">` : face(game.rescueIdx)}<div><p>${esc(t('tut_' + key))}</p><button class="btn green" type="button" id="bTutOk">${t('ok')}</button></div>`;
   el.hidden = false;
   $('bTutOk').onclick = () => { el.hidden = true; game.tutorial = false; save.tut[key] = true; persist(); sound.select(); nextTutorial(); };
@@ -329,19 +402,21 @@ function nextTutorial() {
 function goalProgress() {
   const g = game.goal, b = game.board;
   if (g.kind === 'cages') return 1 - b.cagesLeft() / Math.max(1, game.cagesTotal);
+  if (g.kind === 'gems' || g.kind === 'bloom' || g.kind === 'ghosts') return Math.min(1, g.got / g.need);
   if (g.kind === 'collect') { const need = g.items.reduce((a, x) => a + x.need, 0); return g.items.reduce((a, x) => a + Math.min(x.need, x.got), 0) / need; }
   return 1 - b.clearableLeft() / Math.max(1, game.total);
 }
 function goalDone() {
   const g = game.goal;
   if (g.kind === 'cages') return game.board.cagesLeft() === 0;
+  if (g.kind === 'gems' || g.kind === 'bloom' || g.kind === 'ghosts') return g.got >= g.need || game.board.clearableLeft() === 0;
   if (g.kind === 'collect') return g.items.every(x => x.got >= x.need) || game.board.clearableLeft() === 0;
   return game.board.clearableLeft() === 0;
 }
 
 function renderHud() {
   const g = game;
-  $('lvChip').innerHTML = g.daily ? `${img('lich-ngay', 'ico')}${esc(t('daily'))}` : `${face(g.rescueIdx)}${t('level')} ${g.li + 1}`;
+  $('lvChip').innerHTML = g.lab != null ? `${img('bc-pha-le', 'ico')}${esc(t('lab'))} ${g.lab + 1}` : g.daily ? `${img('lich-ngay', 'ico')}${esc(t('daily'))}` : `${face(g.rescueIdx)}${t('level')} ${g.li + 1}`;
   $('scoreChip').textContent = g.score.toLocaleString(getLang() === 'vi' ? 'vi-VN' : 'en-US');
   $('timeTxt').textContent = g.relax ? t('relaxOn') : fmt(g.time);
   $('timer').classList.toggle('relax', !!g.relax);
@@ -357,6 +432,9 @@ function renderHud() {
   }
   if (g.goal.kind === 'clear') goalHtml += `<span class="chip goal">${t('goalClear')} · <b>${t('tilesLeft', { n: g.board.clearableLeft() })}</b></span>`;
   if (g.goal.kind === 'cages') goalHtml += `<span class="chip goal">${t('goalCages', { n: g.cagesTotal })} · <b>${t('cagesLeft', { a: g.cagesTotal - g.board.cagesLeft(), b: g.cagesTotal })}</b></span>`;
+  if (g.goal.kind === 'gems') goalHtml += `<span class="chip goal">${img('bc-pha-le', 'ico')}${t('goalGems')} · <b>${Math.min(g.goal.got, g.goal.need)}/${g.goal.need}</b></span>`;
+  if (g.goal.kind === 'bloom') goalHtml += `<span class="chip goal">🌸 ${t('goalBloom')} · <b>${Math.min(g.goal.got, g.goal.need)}/${g.goal.need}</b></span>`;
+  if (g.goal.kind === 'ghosts') goalHtml += `<span class="chip goal">${img('cloud', 'ico')}${t('goalGhosts')} · <b>${Math.min(g.goal.got, g.goal.need)}/${g.goal.need}</b></span>`;
   if (g.goal.kind === 'collect') goalHtml += g.goal.items.map(x => `<span class="chip goal">${face(x.type)}<b>${Math.min(x.got, x.need)}/${x.need}</b></span>`).join('');
   if (g.def.boss && g.def.boss.id === 'may') goalHtml += `<span class="tag">${t('greyCreep')} ${g.board.greyCount()}/${g.def.boss.max}</span>`;
   if (g.def.gravity && g.def.gravity !== 'none') goalHtml += `<span class="tag grav">${t('gravity_' + g.def.gravity)}</span>`;
@@ -443,6 +521,7 @@ function doMatch(a, b, path) {
   const ev = g.board.apply(a, b);
   sound.match(g.combo); vibrate(12);
   const mid = scene.project(...path[Math.floor(path.length / 2)]);
+  if (g.board.terrain) sweepPath(path, mid);
   if (ev.cracked.length) {
     for (const t2 of ev.cracked) scene.crack(t2);
     scene.setSelected(a, false); scene.setSelected(b, false);
@@ -630,6 +709,10 @@ function onFrame() {
     if (g.evTimer >= (g.evCount ? CONFIG.events.every : CONFIG.events.first)) { g.evTimer = 0; g.evCount++; fireEvent(g.evCount % 2 ? 'bonus' : 'hazard'); }
   }
   for (const x of g.board.tiles()) if (x.bonus && x.bonusUntil < g.elapsed) { x.bonus = null; scene.clearBonus(x); }
+  if (g.board.terrain && g.board.ghosts.length) {
+    g.ghostTimer += dt;
+    if (g.ghostTimer >= 1.6) { g.ghostTimer = 0; g.board.moveGhosts(rand); scene.syncGround(g.board); }
+  }
   if (g.time <= 0) { g.time = 0; lose('time'); return; }
   if (((g.time * 4) | 0) !== g._lastHud) { g._lastHud = (g.time * 4) | 0; renderHud(); }
 }
@@ -641,6 +724,7 @@ function win() {
   g.over = true; deselect();
   const bonus = g.relax ? 0 : Math.ceil(g.time) * 5; g.score += bonus;
   const stars = starsFor(g);
+  if (g.lab != null) { winLab(g, stars); return; }
   let first = false, coins = 0, unlock = null;
   if (g.daily) {
     const k = dayKey(); first = !(save.daily[k] > 0);
@@ -702,7 +786,7 @@ function lose(reason) {
 function pauseGame() {
   const g = game; if (!g || g.over || g.paused) return;
   g.paused = true; sound.select();
-  modal(`<h3>${t('pause')}</h3><p class="sub">${g.daily ? esc(t('daily')) : `${t('level')} ${g.li + 1}`} · ${t('score')} ${g.score} · ${fmt(g.time)}</p>
+  modal(`<h3>${t('pause')}</h3><p class="sub">${g.lab != null ? esc(t('lab')) + ' ' + (g.lab + 1) : g.daily ? esc(t('daily')) : `${t('level')} ${g.li + 1}`} · ${t('score')} ${g.score} · ${fmt(g.time)}</p>
     <div class="btns"><button class="btn green" id="mResume" type="button">${t('resume')}</button>
     <button class="btn cream" id="mRestart" type="button">${t('restart')}</button>
     <button class="btn cream" id="mSet" type="button">${t('settings')}</button>
@@ -872,7 +956,7 @@ function showSettings(onClose) {
         <button class="btn cream danger" id="rYes" type="button">${t('resetYes')}</button>
         <button class="btn green" id="rNo" type="button">${t('cancel')}</button></div>`, () => {
       $('rYes').onclick = () => {
-        Object.assign(save, { stars: [], best: [], tut: {}, story: false, coins: 0, hearts: 0, deco: {}, fed: '', streak: 0, daily: {}, chestDay: '', strayDay: '', seenRegion: {} });
+        Object.assign(save, { stars: [], best: [], tut: {}, story: false, coins: 0, hearts: 0, deco: {}, fed: '', streak: 0, daily: {}, chestDay: '', strayDay: '', seenRegion: {}, lab: {} });
         persist(); toast(t('resetDone')); showTitle();
       };
       $('rNo').onclick = () => showSettings(onClose);
@@ -927,6 +1011,7 @@ window.__appBack = () => {
 if (isTest) {
   window.__nt = {
     game: () => game,
+    lab: i => startLab(i), cellXY: (r, c) => scene.project(r, c),
     state: () => game && { li: game.li, over: game.over, left: game.board.clearableLeft(), score: game.score, time: game.time, goal: game.goal.kind, screen, daily: game.daily },
     step() {
       if (!game || game.over || game.busy) return false;

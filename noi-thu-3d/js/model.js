@@ -27,11 +27,20 @@ export class Board {
     this.g = Array.from({ length: R + 2 }, () => Array(C + 2).fill(null));
     this.nextId = 1;
     this.gravity = 'none';
+    // Bàn địa hình (chế độ Thử nghiệm): vật trên mặt đất theo ô, kể cả mép ngoài
+    this.terrain = false;
+    this.ground = new Map(); // key → 'seed' | 'flower' | 'gem' | 'thorn'
+    this.ghosts = [];        // Gió Xám bé: {id, r, c}
   }
+
+  key(r, c) { return r * (this.C + 2) + c; }
+  groundAt(r, c) { return this.ground.get(this.key(r, c)) || null; }
+  blocked(r, c) { return !!this.g[r][c] || this.groundAt(r, c) === 'thorn'; }
 
   clone() {
     const b = new Board(this.R, this.C);
     b.gravity = this.gravity; b.nextId = this.nextId;
+    b.terrain = this.terrain; b.ground = new Map(this.ground); b.ghosts = this.ghosts.map(x => ({ ...x }));
     for (let r = 1; r <= this.R; r++) for (let c = 1; c <= this.C; c++) {
       const t = this.g[r][c];
       if (t) b.g[r][c] = { ...t };
@@ -58,6 +67,7 @@ export class Board {
   /** Đường nối gấp khúc tối đa 2 lần. Trả về danh sách điểm gấp [[r,c],...] hoặc null. */
   findPath(a, b) {
     if (!a || !b || a === b || a.type !== b.type) return null;
+    if (this.terrain) return this.bestPath(a, b);
     const H = this.R + 2, W = this.C + 2, g = this.g;
     const seen = new Set([a.r * W + a.c]);
     let frontier = [{ r: a.r, c: a.c, path: [[a.r, a.c]] }];
@@ -76,6 +86,80 @@ export class Board {
       frontier = next;
     }
     return null;
+  }
+
+  /**
+   * Bàn địa hình: liệt kê mọi đường gấp tối đa 2 lần giữa a và b (gai chặn đường),
+   * chọn đường quét qua nhiều vật nhất, hoà thì chọn đường ngắn nhất.
+   */
+  bestPath(a, b) {
+    const H = this.R + 2, W = this.C + 2;
+    const clear = (p, q) => {
+      if (p[0] === q[0]) { const s = Math.sign(q[1] - p[1]); for (let c = p[1] + s; c !== q[1]; c += s) if (this.blocked(p[0], c)) return false; return true; }
+      if (p[1] === q[1]) { const s = Math.sign(q[0] - p[0]); for (let r = p[0] + s; r !== q[0]; r += s) if (this.blocked(r, p[1])) return false; return true; }
+      return false;
+    };
+    const A = [a.r, a.c], B = [b.r, b.c];
+    let best = null, bestV = -1, bestL = 1e9;
+    const tryPts = pts => {
+      const p = [];
+      for (const q of pts) if (!p.length || p[p.length - 1][0] !== q[0] || p[p.length - 1][1] !== q[1]) p.push(q);
+      for (let i = 1; i < p.length - 1; i++) if (this.blocked(p[i][0], p[i][1])) return;
+      for (let i = 0; i + 1 < p.length; i++) if (!clear(p[i], p[i + 1])) return;
+      const cells = this.pathCells(p), v = this.pathValue(cells);
+      if (v > bestV || (v === bestV && cells.length < bestL)) { best = p; bestV = v; bestL = cells.length; }
+    };
+    tryPts([A, B]);
+    tryPts([A, [a.r, b.c], B]); tryPts([A, [b.r, a.c], B]);
+    for (let x = 0; x < H; x++) tryPts([A, [x, a.c], [x, b.c], B]);
+    for (let y = 0; y < W; y++) tryPts([A, [a.r, y], [b.r, y], B]);
+    return best;
+  }
+
+  /** Các ô đường nối đi qua (không tính hai đầu). */
+  pathCells(p) {
+    const out = [];
+    for (let i = 0; i + 1 < p.length; i++) {
+      const [r1, c1] = p[i], [r2, c2] = p[i + 1], dr = Math.sign(r2 - r1), dc = Math.sign(c2 - c1);
+      let r = r1, c = c1;
+      while (r !== r2 || c !== c2) { r += dr; c += dc; out.push([r, c]); }
+    }
+    out.pop();
+    return out;
+  }
+
+  pathValue(cells) {
+    let v = 0;
+    for (const [r, c] of cells) {
+      const k = this.groundAt(r, c);
+      if (k === 'seed') v += 2; else if (k === 'gem') v += 3;
+      if (this.ghosts.some(x => x.r === r && x.c === c)) v += 4;
+    }
+    return v;
+  }
+
+  /** Đường nối quét qua mặt đất: hạt nở hoa, nhặt pha lê, bắt Gió Xám bé. */
+  sweep(path) {
+    const res = { bloom: [], gems: [], ghosts: [] };
+    if (!this.terrain) return res;
+    for (const [r, c] of this.pathCells(path)) {
+      const k = this.key(r, c), kind = this.ground.get(k);
+      if (kind === 'seed') { this.ground.set(k, 'flower'); res.bloom.push([r, c]); }
+      else if (kind === 'gem') { this.ground.delete(k); res.gems.push([r, c]); }
+      const gi = this.ghosts.findIndex(x => x.r === r && x.c === c);
+      if (gi >= 0) res.ghosts.push(...this.ghosts.splice(gi, 1));
+    }
+    return res;
+  }
+
+  /** Gió Xám bé đi một bước sang ô trống bên cạnh. */
+  moveGhosts(rand) {
+    const H = this.R + 2, W = this.C + 2;
+    for (const gh of this.ghosts) {
+      const opts = DIRS.map(([dr, dc]) => [gh.r + dr, gh.c + dc]).filter(([r, c]) =>
+        r >= 0 && r < H && c >= 0 && c < W && !this.blocked(r, c) && !this.ghosts.some(o => o !== gh && o.r === r && o.c === c));
+      if (opts.length) { const [r, c] = opts[Math.floor(rand() * opts.length)]; gh.r = r; gh.c = c; }
+    }
   }
 
   /** Tìm một cặp nối được. rand có thì chọn ngẫu nhiên (cho bộ tự giải). */
@@ -232,13 +316,15 @@ export function generateLevel(def, rand, animalCount = 24) {
     const cells = [];
     for (let r = 1; r <= def.rows; r++) for (let c = 1; c <= def.cols; c++) cells.push([r, c]);
     shuffleInPlace(cells, rand);
-    let stones = def.stones || 0;
-    if ((cells.length - stones) % 2) stones++;
+    let stones = def.stones || 0, holes = (def.terrain && def.terrain.holes) || 0;
+    if ((cells.length - stones - holes) % 2) { if (holes) holes++; else stones++; }
     // Đá không đặt ở hàng/cột ngoài cùng để bàn còn đường vòng.
     const inner = cells.filter(([r, c]) => r > 1 && r < def.rows && c > 1 && c < def.cols);
     const stoneCells = inner.slice(0, stones);
     const stoneKey = new Set(stoneCells.map(([r, c]) => r * 100 + c));
     for (const [r, c] of stoneCells) b.place(r, c, { stone: true });
+    const holeCells = inner.slice(stones, stones + holes);
+    for (const [r, c] of holeCells) stoneKey.add(r * 100 + c);
     const free = cells.filter(([r, c]) => !stoneKey.has(r * 100 + c));
     const nPairs = free.length / 2;
 
@@ -259,7 +345,24 @@ export function generateLevel(def, rand, animalCount = 24) {
     for (let i = 0; i < (def.cages || 0); i++) pick[p++].cage = true;
     for (let i = 0; i < (def.clocks || 0); i++) pick[p++].clock = true;
 
+    if (def.terrain) {
+      const T = def.terrain; b.terrain = true;
+      const under = shuffleInPlace([...placed], rand); let q = 0;
+      for (let i = 0; i < (T.seeds || 0) && q < under.length; i++) { const t = under[q++]; b.ground.set(b.key(t.r, t.c), 'seed'); }
+      for (let i = 0; i < (T.gems || 0) && q < under.length; i++) { const t = under[q++]; b.ground.set(b.key(t.r, t.c), 'gem'); }
+      const ring = [];
+      for (let r = 0; r <= def.rows + 1; r++) for (let c = 0; c <= def.cols + 1; c++) if (r === 0 || c === 0 || r === def.rows + 1 || c === def.cols + 1) ring.push([r, c]);
+      shuffleInPlace(ring, rand);
+      let rp = 0;
+      for (let i = 0; i < (T.thorns || 0); i++) { const [r, c] = ring[rp++]; b.ground.set(b.key(r, c), 'thorn'); }
+      const spots = shuffleInPlace([...holeCells, ...ring.slice(rp)], rand); let sp = 0;
+      for (let i = 0; i < (T.seedsOut || 0); i++) { const [r, c] = spots[sp++]; b.ground.set(b.key(r, c), 'seed'); }
+      for (let i = 0; i < (T.gemsOut || 0); i++) { const [r, c] = spots[sp++]; b.ground.set(b.key(r, c), 'gem'); }
+      for (let i = 0; i < (T.ghosts || 0); i++) { const [r, c] = spots[sp++]; b.ghosts.push({ id: i + 1, r, c }); }
+    }
+
     let goal = { kind: 'clear' };
+    if (def.goal === 'gems' || def.goal === 'bloom' || def.goal === 'ghosts') goal = { kind: def.goal, need: def.need, got: 0 };
     if (def.goal === 'cages') goal = { kind: 'cages', need: def.cages };
     if (def.goal === 'collect') {
       const rich = [...pairsOf].filter(([, n]) => n >= 3).map(([t]) => t);

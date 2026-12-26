@@ -601,7 +601,7 @@ export class Scene3D {
     cam.aspect = w / h;
     cam.clearViewOffset();
     if (this.mode === 'game' && this.boardGroup) {
-      const bw = (this.C + 0.9) * S, bh = (this.R + 0.9) * S;
+      const bw = (this.C + 0.9 + (this.pad || 0)) * S, bh = (this.R + 0.9 + (this.pad || 0)) * S;
       const tilt = 0.36;
       const usable = Math.max(0.35, (h - this.insets.top - this.insets.bottom) / h);
       const vf = THREE.MathUtils.degToRad(cam.fov);
@@ -654,7 +654,8 @@ export class Scene3D {
       board.gravity === 'down' ? 0.035 : board.gravity === 'up' ? -0.035 : 0, 0,
       board.gravity === 'left' ? 0.035 : board.gravity === 'right' ? -0.035 : 0);
     g.rotation.copy(this.tiltBase);
-    const W = this.C * S + 0.55, H = this.R * S + 0.55;
+    this.pad = board.terrain ? 2 : 0;
+    const W = (this.C + this.pad) * S + 0.55, H = (this.R + this.pad) * S + 0.55;
     // Bàn gỗ luôn giữ màu ấm (không bị Gió Xám khử màu) để ô thú nổi bật
     const topTex = this.woodTop.clone(); topTex.needsUpdate = true; topTex.repeat.set(W / 4, H / 4);
     const frTex = this.woodFrame.clone(); frTex.needsUpdate = true; frTex.repeat.set((W + 0.5) / 3, (H + 0.5) / 3);
@@ -667,6 +668,8 @@ export class Scene3D {
     if (board.gravity !== 'none') this.addGravityArrows(board.gravity, W, H);
     this.views.clear();
     for (const t of board.tiles()) this.createView(t);
+    this.groundObjs = new Map(); this.ghostObjs = new Map();
+    if (board.terrain) this.syncGround(board, true);
     this.selected = null; this.hinted = [];
     this.setMode('game');
   }
@@ -777,6 +780,84 @@ export class Scene3D {
     fog.position.y = TILE_TOP + 0.01;
     v.group.add(fog); v.fog = fog;
     if (!instant) { fog.scale.setScalar(0.01); this.tween(450, k => fog.scale.setScalar(0.01 + easeBack(k) * 0.99)); }
+  }
+
+  // ---------- Bàn địa hình: hạt giống, hoa, pha lê, bụi gai, Gió Xám bé ----------
+  makeGround(kind) {
+    const g = new THREE.Group();
+    const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, ...o });
+    if (kind === 'seed') {
+      const mound = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), M('#8a5a32'));
+      mound.scale.set(1, 0.45, 1); mound.position.y = 0.05; g.add(mound);
+      for (const s of [-1, 1]) {
+        const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 6), M('#5fcf4a'));
+        leaf.scale.set(1, 0.35, 0.55); leaf.position.set(s * 0.09, 0.2, 0); leaf.rotation.z = s * 0.6; g.add(leaf);
+      }
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.16, 6), M('#4bb33a')); stem.position.y = 0.13; g.add(stem);
+    } else if (kind === 'flower') {
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.3, 6), M('#4bb33a')); stem.position.y = 0.15; g.add(stem);
+      const cols = ['#ff7eb6', '#ffb347', '#b58cff', '#ff6f6f', '#6fc8ff'], col = cols[Math.floor(Math.random() * cols.length)];
+      for (let i = 0; i < 5; i++) {
+        const a = i / 5 * Math.PI * 2, pt = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), M(col, { emissive: col, emissiveIntensity: 0.15 }));
+        pt.scale.set(1, 0.45, 1); pt.position.set(Math.cos(a) * 0.14, 0.32, Math.sin(a) * 0.14); g.add(pt);
+      }
+      const ctr = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), M('#ffd23f', { emissive: '#ffb000', emissiveIntensity: 0.3 })); ctr.position.y = 0.35; g.add(ctr);
+    } else if (kind === 'gem') {
+      if (!this.gemMat) this.gemMat = new THREE.SpriteMaterial({ map: uiTex('bc-pha-le'), toneMapped: false, transparent: true });
+      const sp = new THREE.Sprite(this.gemMat); sp.scale.setScalar(0.9); sp.position.y = 0.36; g.add(sp); g.userData.bob = sp;
+    } else if (kind === 'thorn') {
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * Math.PI * 2 + Math.random() * 0.4, rr = i ? 0.2 : 0;
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42 + Math.random() * 0.15, 6), M(i % 2 ? '#3f7a2e' : '#6b4a2a'));
+        cone.position.set(Math.cos(a) * rr, 0.2, Math.sin(a) * rr); cone.rotation.set((Math.random() - 0.5) * 0.6, 0, (Math.random() - 0.5) * 0.6); g.add(cone);
+      }
+      const bush = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), M('#2f6b2a')); bush.scale.set(1, 0.5, 1); bush.position.y = 0.08; g.add(bush);
+      for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), M('#e23b3b')); const a = i * 2.1; b.position.set(Math.cos(a) * 0.2, 0.2, Math.sin(a) * 0.2); g.add(b); }
+    }
+    return g;
+  }
+  syncGround(board, instant) {
+    const grp = this.boardGroup; if (!grp) return;
+    for (const [k, o] of this.groundObjs) {
+      const kind = board.ground.get(k);
+      if (kind === o.kind) continue;
+      this.groundObjs.delete(k);
+      const obj = o.obj, p0 = obj.position.y;
+      if (o.kind === 'gem') this.tween(420, q => { obj.position.y = p0 + q * 1.2; obj.scale.setScalar(1 + q * 0.5); }, () => grp.remove(obj));
+      else { const b0 = obj.scale.x; this.tween(200, q => obj.scale.setScalar(b0 * (1 - q) + 0.001), () => grp.remove(obj)); }
+    }
+    for (const [k, kind] of board.ground) {
+      if (this.groundObjs.has(k)) continue;
+      const r = Math.floor(k / (board.C + 2)), c = k % (board.C + 2);
+      const obj = this.makeGround(kind); this.cellPos(r, c, obj.position); obj.position.y = 0;
+      const base = { seed: 1.6, flower: 1.7, gem: 1, thorn: 1.45 }[kind] || 1;
+      grp.add(obj); this.groundObjs.set(k, { kind, obj }); obj.scale.setScalar(base);
+      if (!instant) { obj.scale.setScalar(0.01); this.tween(kind === 'flower' ? 520 : 300, q => obj.scale.setScalar(0.01 + easeBack(q) * (base - 0.01))); }
+    }
+    const live = new Set(board.ghosts.map(x => x.id));
+    for (const [id, sp] of this.ghostObjs) if (!live.has(id)) {
+      this.ghostObjs.delete(id);
+      const s0 = sp.scale.x;
+      this.tween(380, q => { sp.scale.setScalar(s0 * (1 + q)); sp.material.opacity = 1 - q; }, () => grp.remove(sp));
+    }
+    for (const gh of board.ghosts) {
+      let sp = this.ghostObjs.get(gh.id);
+      if (!sp) {
+        sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.swirlMat.map, color: '#8d86a8', transparent: true, toneMapped: false }));
+        sp.scale.setScalar(0.85); sp.renderOrder = 6; this.cellPos(gh.r, gh.c, sp.position); sp.position.y = 0.55;
+        grp.add(sp); this.ghostObjs.set(gh.id, sp);
+      }
+      sp.userData.target = this.cellPos(gh.r, gh.c);
+    }
+  }
+  updateGround(dt, time) {
+    if (!this.groundObjs) return;
+    for (const { kind, obj } of this.groundObjs.values()) if (kind === 'gem' && obj.userData.bob) obj.userData.bob.position.y = 0.36 + Math.sin(time * 3 + obj.position.x) * 0.05;
+    for (const sp of this.ghostObjs.values()) {
+      const tg = sp.userData.target; if (!tg) continue;
+      sp.position.x += (tg.x - sp.position.x) * Math.min(1, dt * 5); sp.position.z += (tg.z - sp.position.z) * Math.min(1, dt * 5);
+      sp.position.y = 0.55 + Math.sin(time * 4 + sp.id) * 0.06; sp.material.rotation = Math.sin(time * 2) * 0.2;
+    }
   }
 
   disposeBoard() {
@@ -1064,6 +1145,7 @@ export class Scene3D {
       if (v.bonus) v.bonus.position.y = TILE_TOP + 0.42 + Math.sin(time * 3 + v.tile.id) * 0.07;
       if (v.hint) { const k = 0.25 + 0.25 * Math.sin(time * 7); for (const m of v.mats) { m.emissive.set('#3ddc97'); m.emissiveIntensity = k; } }
     }
+    if (this.boardGroup) this.updateGround(dt, time);
     this.fx.update(dt); this.glow.update(dt); this.puff.update(dt); this.confetti.update(dt);
     this.swirlMat.rotation = Math.sin(time * 2.2) * 0.12;
     this.updateAmbient(dt, time);
