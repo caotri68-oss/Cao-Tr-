@@ -14,7 +14,7 @@ export const REGIONS = [
   { id: 'desert', name: { vi: 'Sa Mạc', en: 'Golden Desert' }, bg: 'bg-sa-mac', badge: 'khu-sa-mac', from: 20, to: 23,
     hazard: 'sandstorm', bonus: 'balloon', desc: { vi: 'Bão cát phủ cát lên ô. Khinh khí cầu thổi bay hết cát.', en: 'Sandstorms bury tiles in sand. Balloons blow all the sand away.' } },
 ];
-export const regionOf = li => REGIONS.find(r => li >= r.from && li <= r.to) || REGIONS[0];
+export const regionOf = li => REGIONS.find(r => li >= r.from && li <= r.to) || REGIONS2.find(r => li >= r.from && li <= r.to) || REGIONS[0];
 
 // Giữ tên cũ cho phần còn lại của code
 export const REGION = REGIONS[0];
@@ -54,6 +54,62 @@ export const BOSSES = {
   may: { vi: 'Vua Mây Xám', en: 'Grey Cloud King' },
 };
 
+// ---------- CHƯƠNG ----------
+// Chương 1: 24 màn giải cứu. Chương 2 "Bàn Địa Hình": 25 màn, đường nối quét mặt đất.
+// Mỗi khu 5 màn theo nhịp: dạy luật (có bàn tay chỉ dẫn) → luyện → biến tấu → màn khó (tím, không bắt buộc) → chốt khu.
+export const REGIONS2 = [
+  { id: 'c2-seed', hazard: 'wind', bonus: 'butterfly', name: { vi: 'Vườn Hạt Giống', en: 'Seed Garden' }, bg: 'bg', badge: 'khu-dong-co', from: 24, to: 28,
+    desc: { vi: 'Gỡ ô lộ mặt đất. Đường nối quét qua hạt giống thì hoa nở.', en: 'Clear tiles to reveal the ground. Links that sweep seeds make flowers bloom.' } },
+  { id: 'c2-gem', hazard: 'rockfall', bonus: 'crystal', name: { vi: 'Mỏ Pha Lê', en: 'Crystal Mine' }, bg: 'bg-da', badge: 'khu-da', from: 29, to: 33,
+    desc: { vi: 'Pha lê giấu dưới ô có dấu nhỏ ở góc. Cho đường nối quét qua để nhặt.', en: 'Tiles with a tiny crystal hide one. Sweep it with a link to collect it.' } },
+  { id: 'c2-thorn', hazard: 'sandstorm', bonus: 'balloon', name: { vi: 'Rừng Gai', en: 'Thorn Woods' }, bg: 'bg-sa-mac', badge: 'khu-sa-mac', from: 34, to: 38,
+    desc: { vi: 'Bụi gai chặn đường nối, cả ngoài mép bàn. Tìm lối khác!', en: 'Thorn bushes block links, even around the edge. Find another way!' } },
+  { id: 'c2-ghost', hazard: 'blizzard', bonus: 'campfire', name: { vi: 'Đồi Gió Xám', en: 'Grey Wisp Hills' }, bg: 'bg-bang', badge: 'khu-bang', from: 39, to: 43,
+    desc: { vi: 'Gió Xám bé đi lang thang. Quét trúng để bắt, mỗi con +6 giây.', en: 'Grey Wisps wander around. Sweep them to catch them, +6 s each.' } },
+  { id: 'c2-king', hazard: 'wave', bonus: 'starfish', name: { vi: 'Đảo Vua Mây', en: 'Cloud King Isle' }, bg: 'bg-bien', badge: 'khu-bien', from: 44, to: 48,
+    desc: { vi: 'Mọi thứ trộn lại. Cuối đảo, Vua Mây Xám quay trở lại!', en: 'Everything together. At the end, the Grey Cloud King returns!' } },
+];
+
+export const CHAPTERS = [
+  { id: 1, name: { vi: 'Khu Rừng Gió Xám', en: 'The Grey Wind Forest' }, from: 0, to: 23, badge: 'khu-dong-co' },
+  { id: 2, name: { vi: 'Bàn Địa Hình', en: 'Terrain Boards' }, from: 24, to: 48, badge: 'bc-pha-le', unlockAfter: 12 },
+];
+export const chapterOf = li => CHAPTERS.find(c => li >= c.from && li <= c.to) || CHAPTERS[0];
+
+const T = (rescue, rows, cols, types, time, terrain, goal, need, extra = {}) =>
+  ({ rescue, rows, cols, types, time, terrain, goal, need, ...extra });
+LEVELS.push(
+  // Vườn Hạt Giống 25–29
+  T('bunny', 7, 6, 7, 160, { seeds: 10, seedsOut: 4 }, 'clear', 0, { tutorial: 'terrain', guide: true }),
+  T('frog', 8, 6, 8, 160, { seeds: 14, seedsOut: 3 }, 'bloom', 10),
+  T('chick', 8, 7, 9, 170, { seeds: 16, seedsOut: 4, holes: 4 }, 'bloom', 13, { ice: 3 }),
+  T('bee', 9, 7, 10, 125, { seeds: 20, seedsOut: 4 }, 'bloom', 17, { challenge: true }),
+  T('ladybug', 9, 7, 10, 180, { seeds: 18, seedsOut: 4 }, 'bloom', 15, { clocks: 3, cages: 3 }),
+  // Mỏ Pha Lê 30–34
+  T('fox', 8, 6, 8, 160, { gems: 7, gemsOut: 3 }, 'gems', 6, { tutorial: 'gems', guide: true }),
+  T('koala', 8, 7, 9, 170, { gems: 9, gemsOut: 3, seeds: 4 }, 'gems', 8),
+  T('mouse', 9, 7, 10, 180, { gems: 10, gemsOut: 2 }, 'gems', 9, { stones: 3 }),
+  T('elephant', 9, 7, 11, 130, { gems: 12, gemsOut: 2 }, 'gems', 11, { ice: 4, challenge: true }),
+  T('panda', 9, 7, 11, 190, { gems: 10, gemsOut: 3, seeds: 6 }, 'gems', 10, { cages: 3 }),
+  // Rừng Gai 35–39
+  T('cat', 8, 6, 8, 170, { thorns: 8, gems: 5, gemsOut: 3 }, 'gems', 5, { tutorial: 'thorn', guide: true }),
+  T('bear', 8, 7, 9, 170, { thorns: 12, seeds: 12, holes: 3 }, 'bloom', 10),
+  T('giraffe', 9, 7, 10, 180, { thorns: 14, gems: 8, gemsOut: 2, holes: 3 }, 'gems', 7),
+  T('lion', 9, 7, 11, 140, { thorns: 18, gems: 9, holes: 3 }, 'gems', 8, { challenge: true }),
+  T('cow', 9, 7, 11, 190, { thorns: 12, gems: 6, seeds: 8 }, 'gems', 6, { ice: 3 }),
+  // Đồi Gió Xám 40–44
+  T('penguin', 8, 6, 8, 170, { ghosts: 3 }, 'ghosts', 3, { tutorial: 'ghost', guide: true }),
+  T('turtle', 8, 7, 9, 170, { ghosts: 4, gems: 5, thorns: 4 }, 'ghosts', 4),
+  T('whale', 9, 7, 10, 180, { ghosts: 5, seeds: 10, holes: 4 }, 'ghosts', 5, { ghostSpeed: 1.3 }),
+  T('octopus', 9, 7, 11, 140, { ghosts: 6, thorns: 10, holes: 3 }, 'ghosts', 6, { ghostSpeed: 1.1, challenge: true }),
+  T('crab', 9, 7, 11, 190, { ghosts: 5, gems: 6, thorns: 6, holes: 4 }, 'ghosts', 5, { ghostSpeed: 1.3 }),
+  // Đảo Vua Mây 45–49
+  T('parrot', 9, 7, 10, 190, { seeds: 12, gems: 6, gemsOut: 2, thorns: 6 }, 'gems', 7),
+  T('pig', 9, 7, 11, 190, { seeds: 18, seedsOut: 3, ghosts: 3, thorns: 6 }, 'bloom', 14),
+  T('monkey', 9, 7, 11, 200, { gems: 9, ghosts: 4, thorns: 8, holes: 3 }, 'gems', 8, { cages: 3 }),
+  T('unicorn', 10, 7, 12, 160, { gems: 10, ghosts: 4, thorns: 10, holes: 4 }, 'gems', 9, { ice: 4, challenge: true }),
+  T('fox', 10, 7, 12, 240, { seeds: 10, gems: 6, ghosts: 4, thorns: 6, holes: 4 }, 'clear', 0, { boss: { id: 'may', every: 10, max: 10 } }),
+);
 // Phòng thí nghiệm: Bàn địa hình. Đường nối quét qua mặt đất (cả mép ngoài bàn).
 export const LAB = [
   { name: { vi: 'Gieo hoa', en: 'Plant flowers' }, rescue: 'bunny', rows: 8, cols: 6, types: 8, time: 150,

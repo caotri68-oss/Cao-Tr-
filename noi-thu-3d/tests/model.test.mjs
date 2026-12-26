@@ -50,7 +50,7 @@ ok(rb.tiles().length === 3, 'removeSet board count');
 // Ô mới có trường bonus/rocky mặc định
 ok(r1.bonus === null && r4.rocky === false, 'tile defaults');
 // Mọi màn đều có khu
-import('../js/levels.js').then(m => { ok(LEVELS.every((_, i) => m.regionOf(i)), 'region for each level'); ok(m.REGIONS.length === 5, '5 regions'); ok(new Set(LEVELS.map(l => l.rescue)).size === 24, '24 animals rescued'); });
+import('../js/levels.js').then(m => { ok(LEVELS.every((_, i) => m.regionOf(i)), 'region for each level'); ok(m.REGIONS.length === 5, '5 regions'); ok(new Set(LEVELS.slice(0, 24).map(l => l.rescue)).size === 24, '24 animals rescued'); ok(LEVELS.length === 49 && m.CHAPTERS[1].to === 48, 'chapter 2 has 25 levels'); ok(LEVELS.every((_, i) => m.chapterOf(i)), 'chapter for each level'); });
 await new Promise(r => setTimeout(r, 50));
 console.log(fail ? `${fail} FAILED` : 'ALL PASSED');
 process.exit(fail ? 1 : 0);

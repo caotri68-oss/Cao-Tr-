@@ -1,6 +1,6 @@
 // Điều khiển game: màn hình, luật thời gian, điểm, kỹ năng, biến cố, trùm, phần thưởng, Vườn Thú, lưu tiến trình.
 import { CONFIG, animalIndex } from './config.js';
-import { LEVELS, REGIONS, regionOf, BOSSES, LAB } from './levels.js';
+import { LEVELS, REGIONS, regionOf, BOSSES, LAB, CHAPTERS, chapterOf } from './levels.js';
 import { generateLevel, makeRng, shuffleInPlace } from './model.js';
 import { t, setLang, getLang, detectLang, ANIMAL_STORY } from './i18n.js';
 import { Sound } from './audio.js';
@@ -29,10 +29,16 @@ const save = (() => {
 })();
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* trình duyệt chặn lưu */ } };
 
-const rescued = () => LEVELS.map((L, i) => (save.stars[i] > 0 ? animalIndex(L.rescue) : -1)).filter(i => i >= 0);
-const currentLevel = () => { const i = LEVELS.findIndex((_, k) => !(save.stars[k] > 0)); return i < 0 ? LEVELS.length - 1 : i; };
+const rescued = () => [...new Set(LEVELS.map((L, i) => (save.stars[i] > 0 ? animalIndex(L.rescue) : -1)).filter(i => i >= 0))];
+// Chương: mỗi chương có bản đồ riêng. Màn thử thách (tím) không bắt buộc để đi tiếp.
+const done = i => save.stars[i] > 0;
+const chapOpen = c => !c.unlockAfter || done(c.unlockAfter - 1);
+const levelOpen = i => { const c = chapterOf(i); if (!chapOpen(c)) return false; for (let k = c.from; k < i; k++) if (!LEVELS[k].challenge && !done(k)) return false; return true; };
+const curOf = c => { for (let k = c.from; k <= c.to; k++) if (!done(k) && !LEVELS[k].challenge) return k; for (let k = c.from; k <= c.to; k++) if (!done(k)) return k; return c.to; };
+const curChapter = () => { const c = CHAPTERS.find(x => x.id === save.chap); return c && chapOpen(c) ? c : CHAPTERS[0]; };
+const currentLevel = () => curOf(curChapter());
 const skillUnlocked = k => rescued().includes(animalIndex(CONFIG.skills[k].animal));
-const regionProgress = () => LEVELS.filter((_, i) => save.stars[i] > 0).length / LEVELS.length;
+const regionProgress = () => { const c = curChapter(); let n = 0; for (let k = c.from; k <= c.to; k++) n += done(k) ? 1 : 0; return n / (c.to - c.from + 1); };
 const animalName = i => CONFIG.animals[i][getLang()] || CONFIG.animals[i].vi;
 const faceStyle = i => `background-position:${(i % 6) * 20}% ${Math.floor(i / 6) * 33.333}%`;
 const face = (i, cls = 'face') => `<i class="${cls}" style="${faceStyle(i)}"></i>`;
@@ -199,15 +205,28 @@ function showMap() {
   scene.setMode('menu'); scene.setZooAnimals(rescued());
   scene.setColorTarget(0.6 + regionProgress() * 0.4);
   $('regionName').textContent = nm(reg.name);
-  const total = save.stars.reduce((a, b) => a + (b || 0), 0);
-  $('starTotal').innerHTML = ICON.star(GOLD) + `${total}/${LEVELS.length * 3}`;
+  const ch = curChapter();
+  let total = 0; for (let k = ch.from; k <= ch.to; k++) total += save.stars[k] || 0;
+  $('starTotal').innerHTML = ICON.star(GOLD) + `${total}/${(ch.to - ch.from + 1) * 3}`;
   $('coinPill').innerHTML = coinIco() + (save.coins || 0);
   // Nút thử thách ngày + rương mỗi ngày
   const dDone = save.daily[today] > 0, chestOpen = save.chestDay === today;
   $('mapTools').innerHTML = `<button class="tool ${dDone ? 'done' : ''}" id="bDaily" type="button">${img('lich-ngay')}<span>${esc(t('daily'))}</span>${dDone ? '<b>✓</b>' : ''}</button>
     <button class="tool ${chestOpen ? 'done' : 'glow'}" id="bChest" type="button">${img(chestOpen ? 'ruong-mo' : 'ruong-dong')}<span>${esc(t('dailyChest'))}</span>${chestOpen ? '<b>✓</b>' : ''}</button>
-    <button class="tool lab" id="bLab" type="button">${img('bc-pha-le')}<span>${esc(t('lab'))}</span><b class="new">${esc(t('newTag'))}</b></button>`;
-  $('bLab').onclick = () => { sound.select(); showLab(); };
+    <button class="tool" id="bBook" type="button">${img('dh-chia-khoa')}<span>${esc(t('rulebook'))}</span></button>`;
+  $('bBook').onclick = () => { sound.select(); showRulebook(); };
+  // Thanh chọn chương
+  $('chapBar').innerHTML = CHAPTERS.map(c => {
+    const open = chapOpen(c); let st = 0, n = 0; for (let k = c.from; k <= c.to; k++) { st += save.stars[k] || 0; n += done(k) ? 1 : 0; }
+    const isNew = open && c.id > 1 && n === 0;
+    return `<button class="chap ${c.id === ch.id ? 'on' : ''} ${open ? '' : 'locked'}" data-c="${c.id}" type="button">${img(c.badge)}<span><b>${esc(t('chapter', { n: c.id }))}</b><small>${open ? esc(nm(c.name)) + ` · ${n}/${c.to - c.from + 1}` : esc(t('chapLocked', { n: c.unlockAfter }))}</small></span>${open ? '' : ICON.lock}${isNew ? `<b class="new">${esc(t('newTag'))}</b>` : ''}</button>`;
+  }).join('');
+  $('chapBar').querySelectorAll('.chap').forEach(b => b.onclick = () => {
+    const c = CHAPTERS.find(x => x.id === +b.dataset.c);
+    if (!chapOpen(c)) { sound.wrong(); toast(t('chapLocked', { n: c.unlockAfter })); return; }
+    if (c.id === ch.id) return;
+    sound.select(); save.chap = c.id; persist(); showMap();
+  });
   $('bDaily').onclick = () => { sound.select(); if (dDone) { toast(t('dailyDone')); return; } startDaily(); };
   $('bChest').onclick = () => {
     if (chestOpen) { toast(t('dailyDone')); return; }
@@ -220,7 +239,7 @@ function showMap() {
   const stepY = 112, gap = 92, W = Math.min(420, innerWidth - 32), N = LEVELS.length;
   const pts = new Array(N); const banners = [];
   let y = 70;
-  for (let i = N - 1; i >= 0; i--) {
+  for (let i = ch.to; i >= ch.from; i--) {
     pts[i] = { x: W / 2 + Math.sin(i * 1.15) * W * 0.3, y };
     y += stepY;
     const r = regionOf(i);
@@ -228,23 +247,24 @@ function showMap() {
   }
   const H = y;
   const nodes = LEVELS.map((L, i) => {
-    const done = save.stars[i] > 0, locked = i > cur, a = animalIndex(L.rescue);
+    if (i < ch.from || i > ch.to) return '';
+    const done = save.stars[i] > 0, locked = !levelOpen(i), a = animalIndex(L.rescue);
     const stars = done ? [0, 1, 2].map(k => ICON.star(k < save.stars[i] ? GOLD : DIM)).join('') : '';
     const inner = done ? face(a) : (L.boss ? img('trum-' + L.boss.id, 'bossimg') : `<span class="num">${i + 1}</span>`) + (locked ? ICON.lock : '');
-    return `<button class="node ${locked ? 'locked' : ''} ${i === cur && !done ? 'current' : ''} ${L.boss ? 'isboss' : ''}" data-i="${i}" style="left:${pts[i].x}px;top:${pts[i].y - 40}px" type="button" aria-label="${t('level')} ${i + 1}">
-      ${L.boss ? '<span class="boss">BOSS</span>' : ''}<span class="disc">${inner}</span><span class="stars">${stars}</span></button>`;
+    return `<button class="node ${locked ? 'locked' : ''} ${i === cur && !done ? 'current' : ''} ${L.boss ? 'isboss' : ''} ${L.challenge ? 'hard' : ''}" data-i="${i}" style="left:${pts[i].x}px;top:${pts[i].y - 40}px" type="button" aria-label="${t('level')} ${i + 1}">
+      ${L.boss ? '<span class="boss">BOSS</span>' : L.challenge ? `<span class="boss hardtag">${esc(t('hardTag'))}</span>` : ''}<span class="disc">${inner}</span><span class="stars">${stars}</span></button>`;
   }).join('');
   const bannerHtml = banners.map(({ r, y: by }) => {
     const locked = r.from > cur;
     return `<div class="rbanner ${locked ? 'locked' : ''}" style="top:${by}px">${img(r.badge)}<div><b>${esc(nm(r.name))}</b><span>${t('level')} ${r.from + 1}–${r.to + 1}</span></div></div>`;
   }).join('');
-  const d = pts.map((p, i) => (i ? 'L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(' ');
+  const d = pts.slice(ch.from, ch.to + 1).map((p, i) => (i ? 'L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(' ');
   // Thú đi lạc: mỗi ngày một bạn đã cứu đi lạc ra bản đồ
   let strayHtml = '';
   const res = rescued();
   if (save.strayDay !== today && res.length >= 2) {
     const r = makeRng(+today.replace(/-/g, ''));
-    const who = res[Math.floor(r() * res.length)], at = Math.floor(r() * Math.max(1, Math.min(cur, N - 1)));
+    const who = res[Math.floor(r() * res.length)], at = ch.from + Math.floor(r() * Math.max(1, Math.min(cur - ch.from, ch.to - ch.from)));
     const sx = pts[at].x + (pts[at].x > W / 2 ? -96 : 96), sy = pts[at].y + 10;
     strayHtml = `<button class="stray" id="bStray" data-a="${who}" style="left:${sx}px;top:${sy}px" type="button" aria-label="${esc(t('strayTitle'))}">${face(who)}<i>?</i></button>`;
   }
@@ -252,7 +272,7 @@ function showMap() {
   $('mapPath').innerHTML = `<svg class="trail" width="${W}" height="${H}"><path d="${d}" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="10" stroke-linecap="round" stroke-dasharray="2 18"/></svg>` + bannerHtml + nodes + strayHtml;
   $('mapPath').querySelectorAll('.node').forEach(n => n.onclick = () => {
     const i = +n.dataset.i;
-    if (i > cur) { sound.wrong(); toast(t('locked')); return; }
+    if (!levelOpen(i)) { sound.wrong(); toast(t('locked')); return; }
     sound.select(); startLevel(i);
   });
   if ($('bStray')) $('bStray').onclick = () => {
@@ -373,12 +393,12 @@ function startGame(start) {
     time: def.time, timeMax: def.time, sel: null, combo: 0, lastMatch: 0, energy: 0, charges,
     shuffles: CONFIG.shufflesPerLevel, targeting: null, greyTimer: 0, over: false, paused: false, busy: false,
     total: gen.board.clearableLeft(), cagesTotal: gen.board.cagesLeft(), tutorial: false, tutQueue: [],
-    frozen: 0, elapsed: 0, evTimer: 0, evCount: 0, events: daily || li >= 1, bossHit: 0,
+    frozen: 0, elapsed: 0, evTimer: 0, evCount: 0, events: daily || (li >= 1 && !def.guide), bossHit: 0,
   };
   setBg(region.bg);
   show('scrGame');
   scene.buildBoard(game.board);
-  scene.setColorTarget(game.lab != null ? 1 : 0.15, true);
+  scene.setColorTarget(game.lab != null || game.board.terrain ? 1 : 0.15, true);
   renderHud(); renderSkills();
   requestAnimationFrame(() => scene.setInsets($('hudTop').offsetHeight + 6, $('hudBottom').offsetHeight + 8));
   if (def.gravity && def.gravity !== 'none') setTimeout(() => toast(t('gravity_' + def.gravity), 2200), 400);
@@ -392,13 +412,46 @@ function startGame(start) {
 
 function nextTutorial() {
   const key = game.tutQueue.shift();
-  if (!key) return;
+  if (!key) { if (game.def.guide && !save.tut['guide' + game.li]) setTimeout(startGuide, 500); return; }
   game.tutorial = true;
   const el = $('tut');
   const ico = { ice: 'ice', stone: 'rock', cage: 'cage', clock: 'clock', boss: 'trum-may', bossqua: 'trum-qua', bossgolem: 'trum-golem', events: 'bc-loc-xoay', gems: 'bc-pha-le', ghost: 'dh-gio', terrain: 'dh-hoa', thorn: 'dh-gai' }[key];
   el.innerHTML = `${ico ? `<img class="tico" src="${UI(ico)}" alt="">` : face(game.rescueIdx)}<div><p>${esc(t('tut_' + key))}</p><button class="btn green" type="button" id="bTutOk">${t('ok')}</button></div>`;
   el.hidden = false;
   $('bTutOk').onclick = () => { el.hidden = true; game.tutorial = false; save.tut[key] = true; persist(); sound.select(); nextTutorial(); };
+}
+
+// Bàn tay chỉ dẫn: đường vàng + bàn tay chạm mẫu 2 ô, đến khi người chơi tự nối
+function startGuide() {
+  const g = game; if (!g || g.over || game.guide) return;
+  const b = g.board, ts = b.tiles().filter(t => b.selectable(t));
+  let best = null, bv = -1;
+  for (let x = 0; x < ts.length; x++) for (let y = x + 1; y < ts.length; y++) {
+    if (ts[x].type !== ts[y].type) continue;
+    const p = b.findPath(ts[x], ts[y]); if (!p) continue;
+    const v = b.pathValue(b.pathCells(p)) * 10 - p.length * 0.01;
+    if (v > bv) { bv = v; best = { a: ts[x], b: ts[y], path: p }; }
+  }
+  if (!best) return;
+  g.guide = best;
+  scene.showPreview([{ path: best.path, rich: true }]);
+  const A = scene.project(best.a.r, best.a.c), B = scene.project(best.b.r, best.b.c);
+  const el = document.createElement('div'); el.className = 'guide'; el.id = 'guide';
+  el.innerHTML = `<i class="gring" style="left:${A.x}px;top:${A.y}px"></i><i class="gring" style="left:${B.x}px;top:${B.y}px"></i>
+    <span class="hand" style="--ax:${A.x}px;--ay:${A.y}px;--bx:${B.x}px;--by:${B.y}px">👆</span><p class="gtip">${esc(t('guideTip'))}</p>`;
+  $('floaters').appendChild(el);
+}
+function endGuide(matched) {
+  const g = game; if (!g || !g.guide) return;
+  g.guide = null; const el = $('guide'); if (el) el.remove();
+  if (matched) { save.tut['guide' + g.li] = true; persist(); }
+}
+
+// Sổ tay luật chơi
+function showRulebook(back) {
+  const rules = [['terrain', 'dh-hoa'], ['gems', 'bc-pha-le'], ['thorn', 'dh-gai'], ['ghost', 'dh-gio'], ['ice', 'ice'], ['stone', 'rock'], ['cage', 'cage'], ['clock', 'clock'], ['boss', 'trum-may']];
+  modal(`<h3>${esc(t('rulebook'))}</h3><div class="rules">${rules.map(([k, ic]) => `<div class="rule"><img src="${UI(ic)}" alt=""><p>${esc(t('tut_' + k))}</p></div>`).join('')}</div>
+    <div class="btns"><button class="btn green" id="mOk" type="button">${t('ok')}</button></div>`, () => { $('mOk').onclick = back || closeModal; });
 }
 
 function goalProgress() {
@@ -529,7 +582,7 @@ function afterRemove(ev, mid) {
 }
 function afterChange() {
   const g = game;
-  scene.setColorTarget(g.lab != null ? 1 : 0.15 + goalProgress() * 0.8);
+  scene.setColorTarget(g.lab != null || g.board.terrain ? 1 : 0.15 + goalProgress() * 0.8);
   renderHud(); renderSkills();
   if (goalDone()) { g.busy = true; setTimeout(win, 520); return; }
   checkDeadlock();
@@ -537,7 +590,7 @@ function afterChange() {
 
 function doMatch(a, b, path) {
   const g = game;
-  clearPreview();
+  clearPreview(); endGuide(true);
   g.sel = null;
   scene.setSelected(b, true);
   scene.setHint([]);
@@ -738,7 +791,7 @@ function onFrame() {
   for (const x of g.board.tiles()) if (x.bonus && x.bonusUntil < g.elapsed) { x.bonus = null; scene.clearBonus(x); }
   if (g.board.terrain && g.board.ghosts.length) {
     g.ghostTimer += dt;
-    if (g.ghostTimer >= 1.6) { g.ghostTimer = 0; g.board.moveGhosts(rand); scene.syncGround(g.board); if (g.sel) showPreviewFor(g.sel); }
+    if (g.ghostTimer >= 1.6 / (g.def.ghostSpeed || 1)) { g.ghostTimer = 0; g.board.moveGhosts(rand); scene.syncGround(g.board); if (g.sel) showPreviewFor(g.sel); }
   }
   if (g.time <= 0) { g.time = 0; lose('time'); return; }
   if (((g.time * 4) | 0) !== g._lastHud) { g._lastHud = (g.time * 4) | 0; renderHud(); }
@@ -768,13 +821,17 @@ function win() {
   scene.setColorTarget(1); scene.celebrate(g.rescueIdx, k => sound.firework(k)); sound.win(); vibrate(40);
   renderHud();
   const chest = !g.daily && first && g.def.boss;
-  const last = !g.daily && g.li === LEVELS.length - 1;
-  const story = g.daily ? '' : (ANIMAL_STORY[getLang()][g.def.rescue] || '');
+  const chap = g.daily ? null : chapterOf(g.li);
+  const last = !g.daily && g.li === CHAPTERS[0].to;
+  const chapEnd = !g.daily && chap && chap.id > 1 && g.li === chap.to;
+  const hasNext = !g.daily && chap && g.li < chap.to && levelOpen(g.li + 1);
+  const story = g.daily || g.li > CHAPTERS[0].to ? '' : (ANIMAL_STORY[getLang()][g.def.rescue] || '');
   setTimeout(() => {
     const unlockHtml = unlock ? `<div class="unlock">${img(CONFIG.skillArt[unlock], 'uimg')}<div><b>${esc(t('skillUnlocked', { skill: t('skill_' + unlock) }))}</b><span>${esc(t('skillDesc_' + unlock))}</span></div></div>` : '';
-    const regionHtml = last && first ? `<p><b>${esc(t('regionDone'))}</b></p><p class="sub">${esc(t('regionDoneSub'))}</p>` : '';
+    const regionHtml = last && first ? `<p><b>${esc(t('regionDone'))}</b></p><p class="sub">${esc(t('regionDoneSub'))}</p>${chapOpen(CHAPTERS[1]) ? `<p class="sub">${esc(t('chap2Hint'))}</p>` : ''}` : chapEnd && first ? `<p><b>${esc(t('chap2Done'))}</b></p>` : '';
+    const chapUnlockHtml = !g.daily && first && CHAPTERS.some(c => c.unlockAfter === g.li + 1) ? `<p class="unlockchap">${img('bc-pha-le', 'ico')}<b>${esc(t('chapUnlocked', { n: 2, name: nm(CHAPTERS[1].name) }))}</b></p>` : '';
     const bossHtml = g.def.boss ? `<p class="bossbeat">${img('trum-' + g.def.boss.id + '-thua')}<b>${esc(t('bossBeat', { name: nm(BOSSES[g.def.boss.id]) }))}</b></p>` : '';
-    const title = g.daily ? t('dailyWin') : t('rescueTitle', { name: animalName(g.rescueIdx) });
+    const title = g.daily ? t('dailyWin') : g.li > CHAPTERS[0].to ? t('chapWin', { n: g.li + 1 }) : t('rescueTitle', { name: animalName(g.rescueIdx) });
     modal(`<div class="starrow">${[0, 1, 2].map(k => ICON.star(GOLD).replace('<svg', `<svg class="${k < stars ? 'on' : 'off'}" style="animation-delay:${0.25 + k * 0.28}s"`)).join('')}</div>
       <div class="hero"><i class="rays"></i>${face(g.rescueIdx, 'face bigface')}</div>
       <h3>${esc(title)}</h3>
@@ -782,10 +839,10 @@ function win() {
       ${story ? `<p>${esc(story)}</p>` : ''}
       <p class="sub">${t('score')}: <b>${g.score.toLocaleString()}</b>${g.daily ? '' : ` · ${t('best')}: ${(save.best[g.li] || 0).toLocaleString()}`}</p>
       <p class="coinline">${coinIco()}<b>${esc(t('coinsGot', { n: coins }))}</b></p>
-      ${unlockHtml}${regionHtml}
+      ${unlockHtml}${regionHtml}${chapUnlockHtml}
       <div class="btns">
         ${chest ? `<button class="btn" id="mChest" type="button">${img('ruong-dong', 'ico')}${esc(t('openChest'))}</button>` : ''}
-        ${last || g.daily || chest ? '' : `<button class="btn green" id="mNext" type="button">${t('next')}</button>`}
+        ${!hasNext || chest ? '' : `<button class="btn green" id="mNext" type="button">${t('next')}</button>`}
         <button class="btn cream" id="mZoo" type="button">${t('zoo')}</button>
         <button class="btn cream" id="mMap" type="button">${t('toMap')}</button>
       </div>`, () => {
@@ -817,7 +874,9 @@ function pauseGame() {
     <div class="btns"><button class="btn green" id="mResume" type="button">${t('resume')}</button>
     <button class="btn cream" id="mRestart" type="button">${t('restart')}</button>
     <button class="btn cream" id="mSet" type="button">${t('settings')}</button>
+    <button class="btn cream" id="mBook" type="button">${esc(t('rulebook'))}</button>
     <button class="btn cream" id="mMap" type="button">${t('toMap')}</button></div>`, () => {
+    $('mBook').onclick = () => showRulebook(() => { g.paused = false; pauseGame(); });
     $('mResume').onclick = () => { closeModal(); g.paused = false; };
     $('mRestart').onclick = () => startGame(g.start);
     $('mSet').onclick = () => showSettings(() => { g.paused = false; pauseGame(); g.paused = true; });
@@ -851,7 +910,7 @@ function showMemory(g) {
 }
 function openChest(g) {
   const n = CONFIG.coins.chest; addCoins(n); sound.win(); paperRain(30);
-  const last = g.li === LEVELS.length - 1;
+  const last = !(g.li < chapterOf(g.li).to && levelOpen(g.li + 1));
   modal(`${img('ruong-mo', 'bigimg pop')}<h3>${esc(t('chestTitle'))}</h3><p class="coinline">${coinIco()}<b>${esc(t('coinsGot', { n }))}</b></p>
     <div class="btns">${last ? '' : `<button class="btn green" id="mNext" type="button">${t('next')}</button>`}
     <button class="btn cream" id="mZoo" type="button">${t('zoo')}</button>
@@ -1038,7 +1097,7 @@ window.__appBack = () => {
 if (isTest) {
   window.__nt = {
     game: () => game,
-    lab: i => startLab(i), cellXY: (r, c) => scene.project(r, c),
+    lab: i => startLab(i), chap: c => { save.chap = c; showMap(); }, guide: () => game && game.guide, cellXY: (r, c) => scene.project(r, c),
     state: () => game && { li: game.li, over: game.over, left: game.board.clearableLeft(), score: game.score, time: game.time, goal: game.goal.kind, screen, daily: game.daily },
     step() {
       if (!game || game.over || game.busy) return false;
