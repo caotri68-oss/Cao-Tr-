@@ -317,7 +317,7 @@ function winLab(g, stars) {
     modal(`<div class="starrow">${[0, 1, 2].map(k => ICON.star(GOLD).replace('<svg', `<svg class="${k < stars ? 'on' : 'off'}" style="animation-delay:${0.25 + k * 0.28}s"`)).join('')}</div>
       <div class="hero"><i class="rays"></i>${face(g.rescueIdx, 'face bigface')}</div>
       <h3>${esc(t('labWin'))}</h3>
-      <p class="labstats">${img('bc-pha-le', 'ico')}<b>${g.stats.gems}</b> · 🌸 <b>${g.stats.bloom}</b>${g.stats.ghosts ? ` · ${img('cloud', 'ico')}<b>${g.stats.ghosts}</b>` : ''}</p>
+      <p class="labstats">${img('bc-pha-le', 'ico')}<b>${g.stats.gems}</b> · ${img('dh-hoa', 'ico')}<b>${g.stats.bloom}</b>${g.stats.ghosts ? ` · ${img('dh-gio', 'ico')}<b>${g.stats.ghosts}</b>` : ''}</p>
       <p class="sub">${t('score')}: <b>${g.score.toLocaleString()}</b></p>
       <p class="coinline">${coinIco()}<b>${esc(t('coinsGot', { n: coins }))}</b></p>
       ${more ? '' : `<p class="sub">${esc(t('labDone'))}</p>`}
@@ -348,7 +348,9 @@ function sweepPath(path, mid) {
   if (g.goal.kind === 'bloom') g.goal.got += res.bloom.length;
   if (g.goal.kind === 'ghosts') g.goal.got += res.ghosts.length;
   scene.syncGround(g.board);
-  sound.free();
+  if (res.bloom.length) sound.bloom(res.bloom.length);
+  if (res.gems.length) setTimeout(() => sound.gem(res.gems.length), 90);
+  if (res.ghosts.length) setTimeout(() => sound.ghost(), 160);
   const parts = [];
   if (res.bloom.length) parts.push('🌸+' + res.bloom.length);
   if (res.gems.length) parts.push('💎+' + res.gems.length);
@@ -376,7 +378,7 @@ function startGame(start) {
   setBg(region.bg);
   show('scrGame');
   scene.buildBoard(game.board);
-  scene.setColorTarget(0.15, true);
+  scene.setColorTarget(game.lab != null ? 1 : 0.15, true);
   renderHud(); renderSkills();
   requestAnimationFrame(() => scene.setInsets($('hudTop').offsetHeight + 6, $('hudBottom').offsetHeight + 8));
   if (def.gravity && def.gravity !== 'none') setTimeout(() => toast(t('gravity_' + def.gravity), 2200), 400);
@@ -393,7 +395,7 @@ function nextTutorial() {
   if (!key) return;
   game.tutorial = true;
   const el = $('tut');
-  const ico = { ice: 'ice', stone: 'rock', cage: 'cage', clock: 'clock', boss: 'trum-may', bossqua: 'trum-qua', bossgolem: 'trum-golem', events: 'bc-loc-xoay', gems: 'bc-pha-le', ghost: 'cloud' }[key];
+  const ico = { ice: 'ice', stone: 'rock', cage: 'cage', clock: 'clock', boss: 'trum-may', bossqua: 'trum-qua', bossgolem: 'trum-golem', events: 'bc-loc-xoay', gems: 'bc-pha-le', ghost: 'dh-gio', terrain: 'dh-hoa', thorn: 'dh-gai' }[key];
   el.innerHTML = `${ico ? `<img class="tico" src="${UI(ico)}" alt="">` : face(game.rescueIdx)}<div><p>${esc(t('tut_' + key))}</p><button class="btn green" type="button" id="bTutOk">${t('ok')}</button></div>`;
   el.hidden = false;
   $('bTutOk').onclick = () => { el.hidden = true; game.tutorial = false; save.tut[key] = true; persist(); sound.select(); nextTutorial(); };
@@ -433,8 +435,8 @@ function renderHud() {
   if (g.goal.kind === 'clear') goalHtml += `<span class="chip goal">${t('goalClear')} · <b>${t('tilesLeft', { n: g.board.clearableLeft() })}</b></span>`;
   if (g.goal.kind === 'cages') goalHtml += `<span class="chip goal">${t('goalCages', { n: g.cagesTotal })} · <b>${t('cagesLeft', { a: g.cagesTotal - g.board.cagesLeft(), b: g.cagesTotal })}</b></span>`;
   if (g.goal.kind === 'gems') goalHtml += `<span class="chip goal">${img('bc-pha-le', 'ico')}${t('goalGems')} · <b>${Math.min(g.goal.got, g.goal.need)}/${g.goal.need}</b></span>`;
-  if (g.goal.kind === 'bloom') goalHtml += `<span class="chip goal">🌸 ${t('goalBloom')} · <b>${Math.min(g.goal.got, g.goal.need)}/${g.goal.need}</b></span>`;
-  if (g.goal.kind === 'ghosts') goalHtml += `<span class="chip goal">${img('cloud', 'ico')}${t('goalGhosts')} · <b>${Math.min(g.goal.got, g.goal.need)}/${g.goal.need}</b></span>`;
+  if (g.goal.kind === 'bloom') goalHtml += `<span class="chip goal">${img('dh-hoa', 'ico')}${t('goalBloom')} · <b>${Math.min(g.goal.got, g.goal.need)}/${g.goal.need}</b></span>`;
+  if (g.goal.kind === 'ghosts') goalHtml += `<span class="chip goal">${img('dh-gio', 'ico')}${t('goalGhosts')} · <b>${Math.min(g.goal.got, g.goal.need)}/${g.goal.need}</b></span>`;
   if (g.goal.kind === 'collect') goalHtml += g.goal.items.map(x => `<span class="chip goal">${face(x.type)}<b>${Math.min(x.got, x.need)}/${x.need}</b></span>`).join('');
   if (g.def.boss && g.def.boss.id === 'may') goalHtml += `<span class="tag">${t('greyCreep')} ${g.board.greyCount()}/${g.def.boss.max}</span>`;
   if (g.def.gravity && g.def.gravity !== 'none') goalHtml += `<span class="tag grav">${t('gravity_' + g.def.gravity)}</span>`;
@@ -458,7 +460,31 @@ function renderSkills() {
 
 const canAct = () => game && !game.over && !game.paused && !game.tutorial && screen === 'scrGame';
 
-function deselect() { if (game.sel) { scene.setSelected(game.sel, false); game.sel = null; } }
+function deselect() { clearPreview(); if (game.sel) { scene.setSelected(game.sel, false); game.sel = null; } }
+// Bàn địa hình: xem trước đường đi + số vật sẽ quét được
+function clearPreview() { scene.clearPreview(); document.querySelectorAll('.pvlabel').forEach(e => e.remove()); }
+function showPreviewFor(tile) {
+  const g = game, b = g.board; if (!b.terrain) return;
+  const items = [];
+  for (const o of b.tiles()) {
+    if (o === tile || o.type !== tile.type || !b.selectable(o)) continue;
+    const path = b.findPath(tile, o); if (!path) continue;
+    let gem = 0, seed = 0, gh = 0;
+    for (const [r, c] of b.pathCells(path)) {
+      const k = b.groundAt(r, c); if (k === 'gem') gem++; else if (k === 'seed') seed++;
+      if (b.ghosts.some(x => x.r === r && x.c === c)) gh++;
+    }
+    items.push({ path, rich: gem + seed + gh > 0, o, gem, seed, gh });
+  }
+  scene.showPreview(items);
+  for (const it of items) if (it.rich) {
+    const p = scene.project(it.o.r, it.o.c, 1.1), el = document.createElement('div');
+    el.className = 'pvlabel';
+    el.innerHTML = [it.gem ? `💎${it.gem}` : '', it.seed ? `🌱${it.seed}` : '', it.gh ? `👻${it.gh}` : ''].filter(Boolean).join(' ');
+    el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
+    $('floaters').appendChild(el);
+  }
+}
 
 function onTap(r, c) {
   const g = game; if (!canAct() || g.busy) return;
@@ -471,13 +497,13 @@ function onTap(r, c) {
   }
   if (!tile) { deselect(); return; }
   if (!g.board.selectable(tile)) { scene.shake(tile); sound.wrong(); vibrate(20); return; }
-  if (!g.sel) { g.sel = tile; scene.setSelected(tile, true); sound.select(); return; }
+  if (!g.sel) { g.sel = tile; scene.setSelected(tile, true); sound.select(); showPreviewFor(tile); return; }
   if (g.sel === tile) { deselect(); return; }
   const path = g.board.findPath(g.sel, tile);
   if (!path) {
     if (g.sel.type !== tile.type) { scene.shake(tile); sound.wrong(); }
     else sound.select();
-    deselect(); g.sel = tile; scene.setSelected(tile, true);
+    deselect(); g.sel = tile; scene.setSelected(tile, true); showPreviewFor(tile);
     return;
   }
   doMatch(g.sel, tile, path);
@@ -503,7 +529,7 @@ function afterRemove(ev, mid) {
 }
 function afterChange() {
   const g = game;
-  scene.setColorTarget(0.15 + goalProgress() * 0.8);
+  scene.setColorTarget(g.lab != null ? 1 : 0.15 + goalProgress() * 0.8);
   renderHud(); renderSkills();
   if (goalDone()) { g.busy = true; setTimeout(win, 520); return; }
   checkDeadlock();
@@ -511,6 +537,7 @@ function afterChange() {
 
 function doMatch(a, b, path) {
   const g = game;
+  clearPreview();
   g.sel = null;
   scene.setSelected(b, true);
   scene.setHint([]);
@@ -711,7 +738,7 @@ function onFrame() {
   for (const x of g.board.tiles()) if (x.bonus && x.bonusUntil < g.elapsed) { x.bonus = null; scene.clearBonus(x); }
   if (g.board.terrain && g.board.ghosts.length) {
     g.ghostTimer += dt;
-    if (g.ghostTimer >= 1.6) { g.ghostTimer = 0; g.board.moveGhosts(rand); scene.syncGround(g.board); }
+    if (g.ghostTimer >= 1.6) { g.ghostTimer = 0; g.board.moveGhosts(rand); scene.syncGround(g.board); if (g.sel) showPreviewFor(g.sel); }
   }
   if (g.time <= 0) { g.time = 0; lose('time'); return; }
   if (((g.time * 4) | 0) !== g._lastHud) { g._lastHud = (g.time * 4) | 0; renderHud(); }

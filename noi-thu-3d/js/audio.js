@@ -78,6 +78,9 @@ export class Sound {
     [0, 1, 2, 3].forEach(i => this.tone(2200 + Math.random() * 1600, 0.06, { type: 'sine', vol: 0.035, when: 0.12 + i * 0.07 + k * 0.01 }));
   }
   star(i) { if (this.sfxOn) this.tone(hz(12 + [0, 4, 7][i]), 0.3, { type: 'triangle', vol: 0.12 }); }
+  bloom(n = 1) { if (this.sfxOn) for (let i = 0; i < Math.min(4, n); i++) this.tone(hz(19 + [0, 3, 7, 12][i]), 0.22, { type: 'sine', vol: 0.09, when: i * 0.07, slide: hz(24 + i * 2) }); }
+  gem(n = 1) { if (this.sfxOn) for (let i = 0; i < Math.min(4, n); i++) { this.tone(2093 + i * 260, 0.12, { type: 'triangle', vol: 0.07, when: i * 0.08 }); this.tone(3136 + i * 260, 0.18, { type: 'sine', vol: 0.05, when: i * 0.08 + 0.04 }); } }
+  ghost() { if (this.sfxOn) { this.tone(520, 0.3, { type: 'sine', vol: 0.1, slide: 1560 }); this.noise(0.25, { vol: 0.08, hp: 3000, when: 0.05 }); } }
   boing() { if (this.sfxOn) this.tone(300, 0.25, { type: 'sine', vol: 0.12, slide: 700 }); }
 
   // ---- nhạc nền nhẹ ----

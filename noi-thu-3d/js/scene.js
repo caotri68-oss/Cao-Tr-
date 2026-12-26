@@ -601,14 +601,14 @@ export class Scene3D {
     cam.aspect = w / h;
     cam.clearViewOffset();
     if (this.mode === 'game' && this.boardGroup) {
-      const bw = (this.C + 0.9 + (this.pad || 0)) * S, bh = (this.R + 0.9 + (this.pad || 0)) * S;
+      const bw = (this.C + 0.9 + (this.pad || 0) * 1.35) * S, bh = (this.R + 0.9 + (this.pad || 0) * 1.2) * S;
       const tilt = 0.36;
       const usable = Math.max(0.35, (h - this.insets.top - this.insets.bottom) / h);
       const vf = THREE.MathUtils.degToRad(cam.fov);
       const hf = 2 * Math.atan(Math.tan(vf / 2) * cam.aspect);
       const needV = (bh * Math.cos(tilt) + TILE_TOP * 2) / 2 / Math.tan(vf / 2) / usable;
       const needH = (bw + 0.3) / 2 / Math.tan(hf / 2);
-      const d = Math.max(needV, needH) * 1.03;
+      const d = Math.max(needV, needH) * 1.03; this.gameDist = d;
       cam.position.set(0, d * Math.cos(tilt), d * Math.sin(tilt));
       cam.lookAt(0, 0, 0);
       cam.setViewOffset(w, h, 0, (this.insets.bottom - this.insets.top) / 2, w, h);
@@ -631,7 +631,7 @@ export class Scene3D {
       cam.setViewOffset(w, h, 0, (this.insets.bottom - this.insets.top) / 2, w, h);
       this.scene.fog.near = d * 1.1; this.scene.fog.far = d * 3.2;
     }
-    if (this.mode !== 'zoo') { cam.fov = this.mode === 'menu' && cam.aspect < 0.95 ? 48 : 36; this.scene.fog.near = 22; this.scene.fog.far = 52; }
+    if (this.mode !== 'zoo') { cam.fov = this.mode === 'menu' && cam.aspect < 0.95 ? 48 : 36; const gd = this.mode === 'game' && this.gameDist ? this.gameDist : 0; this.scene.fog.near = Math.max(22, gd + 6); this.scene.fog.far = Math.max(52, gd + 36); }
     this.pxScale = h * this.renderer.getPixelRatio() / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)));
     for (const p of [this.fx, this.glow, this.puff, this.greyWind, this.fireflies]) if (p) p.mat.uniforms.uScale.value = this.pxScale;
     cam.updateProjectionMatrix();
@@ -667,6 +667,7 @@ export class Scene3D {
     g.add(top, frame);
     if (board.gravity !== 'none') this.addGravityArrows(board.gravity, W, H);
     this.views.clear();
+    this.curBoard = board;
     for (const t of board.tiles()) this.createView(t);
     this.groundObjs = new Map(); this.ghostObjs = new Map();
     if (board.terrain) this.syncGround(board, true);
@@ -721,6 +722,19 @@ export class Scene3D {
     }
     this.boardGroup.add(grp);
     this.views.set(t.id, v);
+    // Bàn địa hình: ô giấu pha lê/hạt giống có dấu le lói ở góc
+    const b = this.curBoard, under = b && b.terrain ? b.groundAt(t.r, t.c) : null;
+    if (under === 'gem' || under === 'seed') {
+      if (!this.markMats) this.markMats = {
+        gem: new THREE.SpriteMaterial({ map: uiTex('bc-pha-le'), toneMapped: false, transparent: true }),
+        seed: new THREE.SpriteMaterial({ map: uiTex('dh-hat'), toneMapped: false, transparent: true }),
+      };
+      let mk;
+      if (under === 'gem') { mk = new THREE.Sprite(this.markMats.gem); mk.scale.setScalar(0.32); }
+      else { mk = new THREE.Sprite(this.markMats.seed); mk.scale.setScalar(0.3); }
+      mk.position.set(0.3, TILE_TOP + 0.1, 0.3); mk.renderOrder = 6;
+      grp.add(mk); v.mark = mk; v.markKind = under;
+    }
     return v;
   }
   addIce(v) {
@@ -784,36 +798,15 @@ export class Scene3D {
 
   // ---------- Bàn địa hình: hạt giống, hoa, pha lê, bụi gai, Gió Xám bé ----------
   makeGround(kind) {
-    const g = new THREE.Group();
-    const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, ...o });
-    if (kind === 'seed') {
-      const mound = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), M('#8a5a32'));
-      mound.scale.set(1, 0.45, 1); mound.position.y = 0.05; g.add(mound);
-      for (const s of [-1, 1]) {
-        const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 6), M('#5fcf4a'));
-        leaf.scale.set(1, 0.35, 0.55); leaf.position.set(s * 0.09, 0.2, 0); leaf.rotation.z = s * 0.6; g.add(leaf);
-      }
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.16, 6), M('#4bb33a')); stem.position.y = 0.13; g.add(stem);
-    } else if (kind === 'flower') {
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.3, 6), M('#4bb33a')); stem.position.y = 0.15; g.add(stem);
-      const cols = ['#ff7eb6', '#ffb347', '#b58cff', '#ff6f6f', '#6fc8ff'], col = cols[Math.floor(Math.random() * cols.length)];
-      for (let i = 0; i < 5; i++) {
-        const a = i / 5 * Math.PI * 2, pt = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), M(col, { emissive: col, emissiveIntensity: 0.15 }));
-        pt.scale.set(1, 0.45, 1); pt.position.set(Math.cos(a) * 0.14, 0.32, Math.sin(a) * 0.14); g.add(pt);
-      }
-      const ctr = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), M('#ffd23f', { emissive: '#ffb000', emissiveIntensity: 0.3 })); ctr.position.y = 0.35; g.add(ctr);
-    } else if (kind === 'gem') {
-      if (!this.gemMat) this.gemMat = new THREE.SpriteMaterial({ map: uiTex('bc-pha-le'), toneMapped: false, transparent: true });
-      const sp = new THREE.Sprite(this.gemMat); sp.scale.setScalar(0.9); sp.position.y = 0.36; g.add(sp); g.userData.bob = sp;
-    } else if (kind === 'thorn') {
-      for (let i = 0; i < 6; i++) {
-        const a = i / 6 * Math.PI * 2 + Math.random() * 0.4, rr = i ? 0.2 : 0;
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42 + Math.random() * 0.15, 6), M(i % 2 ? '#3f7a2e' : '#6b4a2a'));
-        cone.position.set(Math.cos(a) * rr, 0.2, Math.sin(a) * rr); cone.rotation.set((Math.random() - 0.5) * 0.6, 0, (Math.random() - 0.5) * 0.6); g.add(cone);
-      }
-      const bush = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), M('#2f6b2a')); bush.scale.set(1, 0.5, 1); bush.position.y = 0.08; g.add(bush);
-      for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), M('#e23b3b')); const a = i * 2.1; b.position.set(Math.cos(a) * 0.2, 0.2, Math.sin(a) * 0.2); g.add(b); }
-    }
+    // Hình vẽ bộ F1 (ChatGPT): đứng trên mặt đất, chân hình chạm đất
+    const art = { seed: 'dh-hat', flower: 'dh-hoa', thorn: 'dh-gai', gem: 'bc-pha-le' }[kind];
+    if (!this.groundMats) this.groundMats = {};
+    if (!this.groundMats[art]) this.groundMats[art] = new THREE.SpriteMaterial({ map: uiTex(art), toneMapped: false, transparent: true });
+    const g = new THREE.Group(), sp = new THREE.Sprite(this.groundMats[art]);
+    sp.center.set(0.5, 0.1); sp.renderOrder = 3;
+    sp.scale.setScalar({ seed: 0.8, flower: 0.9, thorn: 0.95, gem: 0.85 }[kind] || 0.8);
+    sp.position.y = kind === 'gem' ? 0.12 : 0.02;
+    g.add(sp); if (kind === 'gem') g.userData.bob = sp;
     return g;
   }
   syncGround(board, instant) {
@@ -830,21 +823,22 @@ export class Scene3D {
       if (this.groundObjs.has(k)) continue;
       const r = Math.floor(k / (board.C + 2)), c = k % (board.C + 2);
       const obj = this.makeGround(kind); this.cellPos(r, c, obj.position); obj.position.y = 0;
-      const base = { seed: 1.6, flower: 1.7, gem: 1, thorn: 1.45 }[kind] || 1;
+      const base = 1;
       grp.add(obj); this.groundObjs.set(k, { kind, obj }); obj.scale.setScalar(base);
       if (!instant) { obj.scale.setScalar(0.01); this.tween(kind === 'flower' ? 520 : 300, q => obj.scale.setScalar(0.01 + easeBack(q) * (base - 0.01))); }
     }
     const live = new Set(board.ghosts.map(x => x.id));
     for (const [id, sp] of this.ghostObjs) if (!live.has(id)) {
       this.ghostObjs.delete(id);
-      const s0 = sp.scale.x;
-      this.tween(380, q => { sp.scale.setScalar(s0 * (1 + q)); sp.material.opacity = 1 - q; }, () => grp.remove(sp));
+      const s0 = sp.scale.x, y0 = sp.position.y;
+      sp.material.map = uiTex('dh-gio-thua'); sp.material.needsUpdate = true; sp.userData.target = null;
+      this.tween(900, q => { sp.scale.setScalar(s0 * (1 + 0.25 * Math.sin(q * Math.PI))); sp.position.y = y0 + q * 0.8; sp.material.opacity = q < 0.6 ? 1 : 1 - (q - 0.6) / 0.4; }, () => grp.remove(sp));
     }
     for (const gh of board.ghosts) {
       let sp = this.ghostObjs.get(gh.id);
       if (!sp) {
-        sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.swirlMat.map, color: '#8d86a8', transparent: true, toneMapped: false }));
-        sp.scale.setScalar(0.85); sp.renderOrder = 6; this.cellPos(gh.r, gh.c, sp.position); sp.position.y = 0.55;
+        sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: uiTex('dh-gio'), transparent: true, toneMapped: false }));
+        sp.scale.setScalar(0.95); sp.renderOrder = 6; this.cellPos(gh.r, gh.c, sp.position); sp.position.y = 0.55;
         grp.add(sp); this.ghostObjs.set(gh.id, sp);
       }
       sp.userData.target = this.cellPos(gh.r, gh.c);
@@ -852,7 +846,11 @@ export class Scene3D {
   }
   updateGround(dt, time) {
     if (!this.groundObjs) return;
-    for (const { kind, obj } of this.groundObjs.values()) if (kind === 'gem' && obj.userData.bob) obj.userData.bob.position.y = 0.36 + Math.sin(time * 3 + obj.position.x) * 0.05;
+    for (const v of this.views.values()) if (v.mark) {
+      const k = 0.5 + 0.5 * Math.sin(time * 3.2 + v.tile.id);
+      v.mark.scale.setScalar(0.28 + k * 0.08);
+    }
+    for (const { kind, obj } of this.groundObjs.values()) if (kind === 'gem' && obj.userData.bob) obj.userData.bob.position.y = 0.12 + Math.sin(time * 3 + obj.position.x) * 0.05;
     for (const sp of this.ghostObjs.values()) {
       const tg = sp.userData.target; if (!tg) continue;
       sp.position.x += (tg.x - sp.position.x) * Math.min(1, dt * 5); sp.position.z += (tg.z - sp.position.z) * Math.min(1, dt * 5);
@@ -861,6 +859,7 @@ export class Scene3D {
   }
 
   disposeBoard() {
+    this.clearPreview();
     for (const v of this.views.values()) if (v.mats) v.mats.forEach(m => m.dispose());
     this.colorables = this.colorables.filter(c => !this.boardMats || !this.boardMats.includes(c.m));
     this.scene.remove(this.boardGroup);
@@ -932,9 +931,31 @@ export class Scene3D {
     return len;
   }
 
+  // Xem trước đường nối (Bàn địa hình): ống mờ từ ô đang chọn tới các ô cùng loại
+  showPreview(paths) {
+    this.clearPreview(); if (!this.boardGroup) return;
+    this.previewObjs = [];
+    for (const { path, rich } of paths) {
+      const pts = path.map(([r, c]) => { const p = this.cellPos(r, c); p.y = TILE_TOP + 0.12; return p; });
+      const curve = new THREE.CurvePath();
+      for (let i = 0; i < pts.length - 1; i++) curve.add(new THREE.LineCurve3(pts[i], pts[i + 1]));
+      const m = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(8, pts.length * 10), rich ? 0.07 : 0.045, 6, false),
+        new THREE.MeshBasicMaterial({ color: rich ? '#ffd24a' : '#ffffff', transparent: true, opacity: rich ? 0.75 : 0.4, depthWrite: false, toneMapped: false }));
+      m.renderOrder = 5; this.boardGroup.add(m); this.previewObjs.push(m);
+    }
+  }
+  clearPreview() {
+    if (!this.previewObjs) return;
+    for (const m of this.previewObjs) { this.boardGroup && this.boardGroup.remove(m); m.geometry.dispose(); m.material.dispose(); }
+    this.previewObjs = null;
+  }
+
   burst(pos, color, n = 12, power = 1) {
     // Nổ "ting": vòng sao 5 cánh bung đều + vài tia lấp lánh + chớp sáng ngắn
-    const c = new THREE.Color(color), light = c.clone().lerp(new THREE.Color('#ffffff'), 0.5), gold = new THREE.Color('#ffe27a');
+    const c = new THREE.Color(color);
+    const hsl = {}; c.getHSL(hsl);
+    if (hsl.l < 0.45) c.setHSL(hsl.h, Math.max(hsl.s, 0.35), 0.62); // thú lông tối (gấu trúc, cánh cụt) → sao sáng, không đen
+    const light = c.clone().lerp(new THREE.Color('#ffffff'), 0.5), gold = new THREE.Color('#ffe27a');
     const n2 = this.quality === 'low' ? Math.ceil(n * 0.6) : n;
     for (let i = 0; i < n2; i++) {
       const a = i / n2 * Math.PI * 2 + Math.random() * 0.35, s = (2.4 + Math.random() * 1.4) * power;
