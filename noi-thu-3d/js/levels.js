@@ -108,7 +108,7 @@ LEVELS.push(
   // Đảo Vua Mây 45–49
   T('parrot', 9, 7, 10, 190, { seeds: 12, gems: 6, gemsOut: 2, thorns: 6 }, 'gems', 7),
   T('pig', 9, 7, 11, 190, { seeds: 18, seedsOut: 3, ghosts: 3, thorns: 6 }, 'bloom', 14),
-  T('monkey', 9, 7, 11, 200, { gems: 9, ghosts: 4, thorns: 8, holes: 3 }, 'gems', 8, { cages: 3 }),
+  T('monkey', 9, 7, 11, 200, { gems: 10, ghosts: 4, thorns: 8, holes: 3 }, 'gems', 7, { cages: 3 }),
   T('unicorn', 10, 7, 12, 160, { gems: 10, ghosts: 4, thorns: 10, holes: 4 }, 'gems', 9, { ice: 4, challenge: true }),
   T('fox', 10, 7, 12, 240, { seeds: 10, gems: 6, ghosts: 4, thorns: 6, holes: 4 }, 'clear', 0, { boss: { id: 'may', every: 10, max: 10 } }),
 );
@@ -154,7 +154,7 @@ LEVELS.push(
   T('bear', 9, 7, 10, 180, { portals: 1, ghosts: 3, thorns: 6 }, 'ghosts', 3),
   T('giraffe', 9, 7, 11, 190, { portals: 2, keys: 3, gates: 3, seeds: 12 }, 'bloom', 9),
   T('lion', 10, 7, 12, 150, { portals: 2, keys: 4, gates: 4, thorns: 8, holes: 3 }, 'keys', 4, { challenge: true }),
-  T('cow', 10, 7, 12, 200, { portals: 1, ghosts: 4, gems: 5, thorns: 6 }, 'ghosts', 4),
+  T('cow', 10, 7, 12, 200, { portals: 1, ghosts: 5, gems: 5, thorns: 6 }, 'ghosts', 4),
   // Hồ Băng Cổng 65–69
   T('penguin', 9, 7, 10, 180, { portals: 1, ghosts: 4, holes: 4 }, 'ghosts', 4, { ice: 3 }),
   T('turtle', 9, 7, 11, 190, { keys: 3, gates: 3, ghosts: 3 }, 'keys', 3),
@@ -212,3 +212,22 @@ export const LAB = [
   { name: { vi: 'Bắt Gió Xám', en: 'Catch the Grey Wisps' }, rescue: 'panda', rows: 9, cols: 7, types: 11, time: 180,
     terrain: { ghosts: 5, gems: 6, thorns: 6, holes: 4 }, goal: 'ghosts', need: 5, tutorial: 'ghost' },
 ];
+
+/**
+ * Bàn dọc cho điện thoại: đổi hình dạng bàn (giữ gần đủ số ô) để ô thú to nhất trên màn hình dọc (tỉ lệ ~0,6).
+ * Luôn cho cùng kết quả với cùng một def, nên mã màn tự tạo và thử thách ngày vẫn giống nhau trên mọi máy.
+ */
+export function shapeDef(def) {
+  if (!def || def.shaped) return def;
+  const N = def.rows * def.cols, pad = def.terrain ? 2 : 0;
+  const score = (R, C) => Math.min(0.6 / (C + pad + 0.9), 1 / (R + pad + 0.9));
+  let best = { R: def.rows, C: def.cols, sc: score(def.rows, def.cols) };
+  if (best.sc >= 0.074) return { ...def, shaped: true }; // bàn nhỏ: ô đã đủ to, giữ nguyên
+  for (let C = def.cols - 1; C >= 5; C--) {
+    let R = Math.round(N / C); if ((R * C) % 2) R++;
+    if (R > 16 || R * C < N * 0.92) continue;
+    const sc = score(R, C);
+    if (sc > best.sc * 1.04) best = { R, C, sc };
+  }
+  return { ...def, rows: best.R, cols: best.C, shaped: true };
+}

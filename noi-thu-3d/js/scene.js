@@ -265,7 +265,7 @@ export class Scene3D {
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true;
     this.atlas = tex;
     this.faceMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.08, toneMapped: false });
-    this.faceGeos = config.animals.map((_, i) => this.makeFaceGeo(i, 0.8));
+    this.faceGeos = config.animals.map((_, i) => this.makeFaceGeo(i, 0.86));
     this.tileGeo = slab(TILE_W, TILE_W, 0.14, TILE_D, BEVEL);
     this.iceGeo = new THREE.BoxGeometry(TILE_W + 0.08, TILE_TOP + 0.12, TILE_W + 0.08);
     this.iceMat = new THREE.MeshStandardMaterial({ color: '#8fdcff', transparent: true, opacity: 0.6, roughness: 0.05, metalness: 0.1, emissive: '#4cc3ff', emissiveIntensity: 0.4, depthWrite: false });
@@ -601,14 +601,17 @@ export class Scene3D {
     cam.aspect = w / h;
     cam.clearViewOffset();
     if (this.mode === 'game' && this.boardGroup) {
-      const bw = (this.C + 0.9 + (this.pad || 0) * 1.35) * S, bh = (this.R + 0.9 + (this.pad || 0) * 1.2) * S;
-      const tilt = 0.36;
+      cam.fov = 26; // góc hẹp: bớt méo phối cảnh, hàng trên và hàng dưới gần bằng nhau
+      const bw = (this.C + 0.55 + (this.pad || 0) * 1.15) * S, bh = (this.R + 0.55 + (this.pad || 0) * 1.1) * S;
+      // Bàn lớn: nhìn gần như thẳng từ trên xuống cho rõ; bàn nhỏ giữ chút nghiêng để có chiều sâu 3D
+      const big = this.R + (this.pad || 0) >= 10 || this.C + (this.pad || 0) >= 8;
+      const tilt = big ? 0.14 : 0.28;
       const usable = Math.max(0.35, (h - this.insets.top - this.insets.bottom) / h);
       const vf = THREE.MathUtils.degToRad(cam.fov);
       const hf = 2 * Math.atan(Math.tan(vf / 2) * cam.aspect);
       const needV = (bh * Math.cos(tilt) + TILE_TOP * 2) / 2 / Math.tan(vf / 2) / usable;
       const needH = (bw + 0.3) / 2 / Math.tan(hf / 2);
-      const d = Math.max(needV, needH) * 1.03; this.gameDist = d;
+      const d = Math.max(needV, needH) * 1.015; this.gameDist = d;
       cam.position.set(0, d * Math.cos(tilt), d * Math.sin(tilt));
       cam.lookAt(0, 0, 0);
       cam.setViewOffset(w, h, 0, (this.insets.bottom - this.insets.top) / 2, w, h);
@@ -631,7 +634,7 @@ export class Scene3D {
       cam.setViewOffset(w, h, 0, (this.insets.bottom - this.insets.top) / 2, w, h);
       this.scene.fog.near = d * 1.1; this.scene.fog.far = d * 3.2;
     }
-    if (this.mode !== 'zoo') { cam.fov = this.mode === 'menu' && cam.aspect < 0.95 ? 48 : 36; const gd = this.mode === 'game' && this.gameDist ? this.gameDist : 0; this.scene.fog.near = Math.max(22, gd + 6); this.scene.fog.far = Math.max(52, gd + 36); }
+    if (this.mode !== 'zoo') { cam.fov = this.mode === 'game' ? 26 : this.mode === 'menu' && cam.aspect < 0.95 ? 48 : 36; const gd = this.mode === 'game' && this.gameDist ? this.gameDist : 0; this.scene.fog.near = Math.max(22, gd + 6); this.scene.fog.far = Math.max(52, gd + 36); }
     this.pxScale = h * this.renderer.getPixelRatio() / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)));
     for (const p of [this.fx, this.glow, this.puff, this.greyWind, this.fireflies]) if (p) p.mat.uniforms.uScale.value = this.pxScale;
     cam.updateProjectionMatrix();

@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Nối Thú 3D</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icons/icon-180.png">
+<link rel="icon" type="image/png" href="assets/icons/icon-192.png">
+<meta name="theme-color" content="#3d9a3d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Nối Thú">
 <meta name="claude:search" content="Nối Thú 3D là game nối hình kiểu Pikachu cổ điển (Onet connect) trên bàn gỗ 3D giữa khu rừng. Người chơi chạm hai bạn thú giống nhau để nối với đường gấp khúc tối đa hai lần, trả lại màu cho khu rừng bị Gió Xám hút mất màu và giải cứu thú về vườn thú. Có 5 khu 24 màn (Đồng Cỏ, Thung Lũng Đá, Xứ Băng, Bờ Biển, Sa Mạc), chế độ thư giãn không tính giờ, 3 trùm, biến cố bất ngờ, thử thách ngày, game nhỏ lật thẻ, ô băng, đá, lồng, trọng lực, 6 kỹ năng của thú và Vườn Thú để cho ăn và trang trí.">
 <meta name="theme-color" content="#2f8a45">
 <link rel="stylesheet" href="assets/fonts/fonts.css">
@@ -171,6 +179,40 @@ svg{display:block}
 .buff img{width:42px;height:42px;object-fit:contain}.buff b{font:800 14px var(--f-display)}.buff small{font-size:11.5px;line-height:1.2;opacity:.8}
 .buff i{position:absolute;top:-8px;right:-6px;background:#6fbf3b;color:#fff;font-style:normal;font-weight:800;font-size:12px;padding:1px 6px;border-radius:9px}
 .codebox{width:100%;box-sizing:border-box;font:600 12px/1.35 ui-monospace,monospace;border:2px solid #e2cfa6;border-radius:12px;padding:8px;background:#fffdf6;color:#4a3720;resize:none;word-break:break-all}
+.who{position:absolute;left:12px;top:calc(12px + var(--safe-t));display:flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;border-radius:30px;border:3px solid var(--pc,#3d9a3d);background:#fffaf0;font:inherit;color:#5a4220;box-shadow:0 3px 0 rgba(0,0,0,.15);cursor:pointer}
+.who .face{width:40px;height:40px;border-radius:50%;background-color:#fff}.who span{display:flex;flex-direction:column;text-align:left;line-height:1.1}.who b{font:800 15px var(--f-display)}.who small{font-size:11px;opacity:.7}
+.pgrid{align-self:stretch;display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;margin:8px 0}
+.pcard{position:relative;border-radius:18px;border:3px solid var(--pc,#e2cfa6);background:#fff8ea;padding:0;display:flex}
+.pcard.cur{box-shadow:0 0 0 3px #ffd23f}.pcard.add{flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:140px;border-style:dashed;color:#8a6a3a;font:inherit;cursor:pointer}
+.pcard.add span{font:800 40px var(--f-display);line-height:1}
+.pmain{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px 10px;border:0;background:none;font:inherit;color:#5a4220;cursor:pointer}
+.pmain .pface{width:72px;height:72px;border-radius:50%;background-color:#fff;box-shadow:0 0 0 3px var(--pc)}
+.pmain b{font:800 16px var(--f-display)}.pmain small{display:flex;align-items:center;gap:2px;font-size:11.5px;opacity:.8}.pmain small svg{width:13px;height:13px}
+.pedit{position:absolute;right:4px;top:4px;width:30px;height:30px;border-radius:50%;border:2px solid #e2cfa6;background:#fff;font-size:15px;color:#8a6a3a}
+.avgrid{align-self:stretch;display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:6px 0}
+.av{aspect-ratio:1;border-radius:14px;border:3px solid transparent;background:#fff8ea;padding:2px}.av .face{width:100%;height:100%;display:block}.av.on{border-color:#3d9a3d;background:#e8f6df}
+.colrow{display:flex;justify-content:center;gap:10px;margin:8px 0}.col{width:32px;height:32px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #e2cfa6}.col.on{box-shadow:0 0 0 3px #5a4220}
+.pstats{align-self:stretch;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}.pstats span{display:flex;flex-direction:column;align-items:center;padding:6px;border-radius:12px;background:#fff8ea;font-size:11.5px}.pstats b{font:800 18px var(--f-display)}
+.fboard{align-self:stretch;display:flex;flex-direction:column;gap:4px;margin:6px 0}.frow{display:grid;grid-template-columns:30px 1fr 44px 40px 36px 58px;align-items:center;gap:4px;padding:5px 6px;border-radius:12px;background:#fff8ea;font-size:13px;text-align:center}
+.frow.cur{box-shadow:0 0 0 2px var(--pc)}.frow.fh{background:none;font-weight:800;font-size:12px}.frow svg{width:15px;height:15px}.fn{display:flex;align-items:center;gap:6px;text-align:left;min-width:0}.fn .face{width:30px;height:30px;border-radius:50%;flex:none;background-color:#fff}.fn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.md{font-size:18px}
+.vsrow{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:4px 0}.vsrow i{font:800 18px var(--f-display);color:#c0392b;font-style:normal}
+.p2pick{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.pchip{display:flex;align-items:center;gap:5px;padding:3px 10px 3px 3px;border-radius:20px;border:2px solid #e2cfa6;background:#fff;font:inherit;font-size:13px;color:#5a4220}.pchip .face{width:28px;height:28px;border-radius:50%}.pchip.on{border-color:var(--pc);box-shadow:0 0 0 2px var(--pc)}
+.face.big{width:84px;height:84px;display:block;margin:0 auto 4px;border-radius:50%;background-color:#fff}
+.btn.install{background:#fff;color:#1f6fd1;border:3px solid #1f6fd1;font-size:15px;padding:8px 16px;min-height:0}
+.isteps{align-self:stretch;display:flex;flex-direction:column;gap:8px;text-align:left;margin:4px 0}
+.istep{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;background:#fff8ea}
+.istep b.n{flex:none;width:28px;height:28px;border-radius:50%;background:#1f6fd1;color:#fff;display:grid;place-items:center;font:800 15px var(--f-display)}
+.istep svg{flex:none;width:34px;height:34px;padding:4px;border-radius:9px;background:#fff;border:2px solid #dfe8f5}
+.istep p{margin:0;font-size:14px;line-height:1.35}
+.inote{font-size:12.5px;background:#fff3d6;border-radius:12px;padding:8px 10px;text-align:left;align-self:stretch}
+.screen:not([hidden]){animation:scrIn .35s ease-out}
+@keyframes scrIn{from{opacity:0}to{opacity:1}}
+p.explain{font-size:16px;line-height:1.5;min-height:3em;margin:0;cursor:pointer}
+p.paused{font-size:12px;opacity:.7;margin:0}
+.mlog{align-self:stretch;text-align:left;background:#fff8ea;border-radius:12px;padding:6px 10px;font-size:13px;max-height:30vh;overflow:auto}
+.mlog summary{font-weight:800;cursor:pointer}.mlog p{margin:6px 0;border-top:1px dashed #e2cfa6;padding-top:6px}
+#storyText{cursor:pointer;min-height:4.5em}
 .modes{display:flex;flex-direction:column;gap:8px;margin:6px 0}
 .mode{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;border:2px solid #f0dcae;background:#fff8ea;font:inherit;color:#5a4220;text-align:left;cursor:pointer}
 .mode img,.mode .emo{width:44px;height:44px;flex:none;font-size:34px;display:flex;align-items:center;justify-content:center}
@@ -242,11 +284,11 @@ body.duel1 #timer #timerBar{background:#1f7ae0}body.duel2 #timer #timerBar{backg
 #tut p{margin:0 0 10px;font:700 16px/1.4 var(--f-body)}
 #tut .btn{min-height:44px;font-size:18px;padding:0 18px}
 #toast{position:absolute;left:50%;top:calc(110px + var(--safe-t));transform:translateX(-50%);max-width:calc(100% - 32px);padding:10px 18px;border-radius:16px;
-  background:rgba(43,33,24,.88);color:#fff;font:800 16px var(--f-body);text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
-#toast.on{opacity:1}
+  background:rgba(43,33,24,.88);color:#fff;font:800 16px var(--f-body);text-align:center;opacity:0;transition:opacity .28s,transform .28s;pointer-events:none;line-height:1.35}
+#toast.on{opacity:1;pointer-events:auto;cursor:pointer}
 #floaters{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .float{position:absolute;transform:translate(-50%,-50%);font:800 26px/1 var(--f-display);color:#fff;white-space:nowrap;
-  text-shadow:0 3px 0 var(--leaf-deep),0 0 10px rgba(0,0,0,.35);animation:rise .95s ease-out forwards}
+  text-shadow:0 3px 0 var(--leaf-deep),0 0 10px rgba(0,0,0,.35);animation:rise 1.25s ease-out forwards}
 .float.combo{font-size:34px;color:var(--sun);text-shadow:0 3px 0 var(--sun-deep),0 0 14px rgba(0,0,0,.4)}
 .float.time{color:#d6ffe0}
 @keyframes rise{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}15%{opacity:1;transform:translate(-50%,-60%) scale(1.1)}100%{opacity:0;transform:translate(-50%,-180%) scale(1)}}
@@ -296,7 +338,7 @@ body.duel1 #timer #timerBar{background:#1f7ae0}body.duel2 #timer #timerBar{backg
   padding:6px 16px 6px 6px;border-radius:18px;background:rgba(43,33,24,.9);color:#fff;font:800 15px/1.25 var(--f-body);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
 #evban img{width:48px;height:48px;object-fit:contain;flex:none}
 #evban.on{opacity:1;transform:translate(-50%,0)}
-.fxpop{position:absolute;left:50%;top:42%;width:min(46vw,220px);transform:translate(-50%,-50%);animation:fxpop 1.05s ease-out forwards;filter:drop-shadow(0 8px 16px rgba(0,0,0,.3))}
+.fxpop{position:absolute;left:50%;top:42%;width:min(46vw,220px);transform:translate(-50%,-50%);animation:fxpop 1.6s ease-out forwards;filter:drop-shadow(0 8px 16px rgba(0,0,0,.3))}
 @keyframes fxpop{0%{opacity:0;transform:translate(-50%,-50%) scale(.2) rotate(-20deg)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.1) rotate(4deg)}70%{opacity:1;transform:translate(-50%,-55%) scale(1)}100%{opacity:0;transform:translate(-50%,-80%) scale(.9)}}
 .float.steal{color:#ffd0d6;text-shadow:0 3px 0 var(--berry-deep)}
 .bigimg{width:150px;height:150px;object-fit:contain}
@@ -350,10 +392,12 @@ body.duel1 #timer #timerBar{background:#1f7ae0}body.duel2 #timer #timerBar{backg
 <canvas id="gl"></canvas>
 <div id="ui">
   <section id="scrTitle" class="screen">
+    <button class="who" id="bWho" type="button"></button>
     <h1 class="logo" id="logo">Nối Thú <span>3D</span></h1>
     <p class="tagline" id="tagline"></p>
     <div class="title-btns" id="titleBtns" hidden>
       <button class="btn green" id="bPlay" type="button"></button>
+      <button class="btn install" id="bInstall" type="button" hidden></button>
       <div class="title-row">
         <button class="btn cream" id="bZoo" type="button"></button>
         <button class="btn cream round" id="bSettings" type="button" aria-label="Cài đặt"></button>

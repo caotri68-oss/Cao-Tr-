@@ -1,12 +1,15 @@
 // Điều khiển game: màn hình, luật thời gian, điểm, kỹ năng, biến cố, trùm, phần thưởng, Vườn Thú, lưu tiến trình.
 import { CONFIG, animalIndex } from './config.js';
-import { LEVELS, REGIONS, regionOf, BOSSES, LAB, CHAPTERS, chapterOf } from './levels.js';
-import { generateLevel, makeRng, shuffleInPlace, solvable } from './model.js';
+import { LEVELS, REGIONS, regionOf, BOSSES, LAB, CHAPTERS, chapterOf, shapeDef } from './levels.js';
+import { generateLevel, makeRng, shuffleInPlace, solvable, Board } from './model.js';
+import * as store from './store.js';
 import { t, setLang, getLang, detectLang, ANIMAL_STORY } from './i18n.js';
 import { Sound } from './audio.js';
 
 const $ = id => document.getElementById(id);
-const SAVE_KEY = 'noithu3d-save-v1';
+await store.init();
+let META = store.meta();
+let PID = META.active;
 const ICON = {
   pause: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="2"/><rect x="14" y="4" width="5" height="16" rx="2"/></svg>',
   back: '<svg viewBox="0 0 24 24"><path d="M15.5 3.5 7 12l8.5 8.5 2.1-2.1L11.2 12l6.4-6.4z"/></svg>',
@@ -25,9 +28,195 @@ const heartIco = () => img('tim', 'ico');
 const save = (() => {
   const def = { lang: detectLang(), sfx: true, music: true, vib: true, quality: 'auto', stars: [], best: [], story: false, tut: {},
     coins: 0, hearts: 0, deco: {}, fed: '', streak: 0, daily: {}, chestDay: '', strayDay: '', seenRegion: {}, lab: {}, seenChap: {}, endless: { best: 0, bestScore: 0 }, backupAt: 0, chap: 1, custom: [], duelWins: [0, 0] };
-  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s ? { ...def, ...s } : def; } catch (e) { return def; }
+  saveDefaults = () => ({ ...def, tut: {}, daily: {}, deco: {}, seenRegion: {}, lab: {}, seenChap: {}, endless: { best: 0, bestScore: 0 }, custom: [], duelWins: [0, 0], stars: [], best: [] });
+  const r = store.readSave(PID); saveRecovered = r.recovered;
+  return r.data ? { ...def, ...r.data } : def;
 })();
-const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* trình duyệt chặn lưu */ } };
+var saveDefaults, saveRecovered = false, saveWarned = false;
+const persist = () => {
+  save.savedAt = Date.now();
+  const ok = store.writeSave(PID, JSON.stringify(save));
+  if (!ok && !saveWarned) { saveWarned = true; setTimeout(() => toast(t('noSave'), 5000), 300); }
+};
+const curProfile = () => META.list.find(p => p.id === PID) || META.list[0];
+const PCOLORS = ['#3d9a3d', '#1f7ae0', '#e0701f', '#c2408f', '#7b4bd1', '#c79a00'];
+const profName = p => (p && p.name) || t('playerDefault');
+function loadProfile(id) {
+  PID = id; META.active = id; store.saveMeta(META);
+  const r = store.readSave(id);
+  for (const k of Object.keys(save)) delete save[k];
+  Object.assign(save, saveDefaults(), r.data || {});
+  setLang(save.lang); sound.sfxOn = save.sfx; sound.setMusic(save.music);
+}
+
+// ---------- cài lên màn hình chính (iPhone / Android trình duyệt) ----------
+const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const IS_STANDALONE = () => !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+const IN_FRAME = (() => { try { return window.top !== window; } catch (e) { return true; } })();
+let installPrompt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; if (screen === 'scrTitle') renderInstall(); });
+const canInstall = () => !window.NTApp && !IS_STANDALONE() && !IN_FRAME && (IS_IOS || !!installPrompt);
+function renderInstall() {
+  const b = $('bInstall'); if (!b) return;
+  b.hidden = !canInstall(); b.textContent = '📲 ' + t('installBtn');
+}
+const SVG_SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="#1f6fd1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+const SVG_ADD = '<svg viewBox="0 0 24 24" fill="none" stroke="#1f6fd1" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+const SVG_SAFARI = '<svg viewBox="0 0 24 24" fill="none" stroke="#1f6fd1" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z" fill="#e0433a" stroke="#e0433a"/></svg>';
+const SVG_APP = '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" fill="#f08a24"/><circle cx="9.5" cy="11" r="1.4" fill="#fff"/><circle cx="14.5" cy="11" r="1.4" fill="#fff"/><path d="M9 14.5q3 2.5 6 0" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>';
+function showInstall() {
+  if (!IS_IOS && installPrompt) { installPrompt.prompt(); installPrompt.userChoice.finally(() => { installPrompt = null; renderInstall(); }); return; }
+  const step = (n, ico, txt) => `<div class="istep"><b class="n">${n}</b>${ico}<p>${txt}</p></div>`;
+  modal(`<h3>📲 ${esc(t('installTitle'))}</h3><p class="sub">${esc(t('installSub'))}</p>
+    <div class="isteps">${step(1, SVG_SAFARI, esc(t('inst1')))}${step(2, SVG_SHARE, esc(t('inst2')))}${step(3, SVG_ADD, esc(t('inst3')))}${step(4, SVG_APP, esc(t('inst4')))}</div>
+    <p class="inote">${esc(t('installNote'))}</p>
+    <div class="btns"><button class="btn green" id="iOk" type="button">${esc(t('installOk'))}</button>
+    <button class="btn cream" id="iBak" type="button">💾 ${esc(t('installBackup'))}</button></div>`, () => {
+    $('iOk').onclick = closeModal; $('iBak').onclick = () => showBackup(showInstall);
+  });
+}
+function maybeInstallHint() {
+  if (!canInstall() || !IS_IOS) return;
+  if (store.get('noithu3d-install-hint')) { setTimeout(() => toast(t('installToast'), 4500), 800); return; }
+  store.set('noithu3d-install-hint', '1'); setTimeout(showInstall, 700);
+}
+function registerSW() {
+  if (!('serviceWorker' in navigator) || !window.isSecureContext || window.NTApp || IN_FRAME || isTest) return;
+  navigator.serviceWorker.register('sw.js').catch(() => { /* không có sw.js (bản thử nghiệm) */ });
+}
+
+// ---------- hồ sơ người chơi: chọn bằng ảnh, không cần mã PIN ----------
+function renderWho() {
+  const p = curProfile();
+  $('bWho').innerHTML = `${face(p.ava || 0)}<span><b>${esc(profName(p))}</b><small>${esc(t('switchPlayer'))}</small></span>`;
+  $('bWho').style.setProperty('--pc', PCOLORS[p.color || 0]);
+  if (p.name) $('tagline').textContent = t('hello', { name: p.name, n: currentLevel() + 1 });
+}
+const profData = id => (id === PID ? save : store.readSave(id).data) || { stars: [] };
+const profStats = d => {
+  const stars = d.stars || [];
+  return { levels: stars.filter(x => x > 0).length, stars: stars.reduce((a, b) => a + (b || 0), 0),
+    animals: new Set(LEVELS.map((L, i) => (stars[i] > 0 ? animalIndex(L.rescue) : -1)).filter(i => i >= 0)).size,
+    hours: (d.playSec || 0) / 3600, endless: (d.endless && d.endless.best) || 0, duel: (d.duelWins && d.duelWins[0]) || 0,
+    streak: (d.days && d.days.cur) || 0, bestStreak: (d.days && d.days.best) || 0 };
+};
+const fmtHours = h => h < 1 ? t('minutes', { n: Math.round(h * 60) }) : t('hours', { n: h.toFixed(1) });
+function touchDay() {
+  const today = dayKey(), d = save.days || (save.days = { last: '', cur: 0, best: 0 });
+  if (d.last === today) return;
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  d.cur = d.last === dayKey(y) ? d.cur + 1 : 1; d.best = Math.max(d.best, d.cur); d.last = today; persist();
+}
+function showProfiles(choosing, then) {
+  persist();
+  const cards = META.list.map(p => {
+    const st = profStats(profData(p.id));
+    return `<div class="pcard ${p.id === PID ? 'cur' : ''}" style="--pc:${PCOLORS[p.color || 0]}">
+      <button type="button" class="pmain" data-pick="${p.id}">${face(p.ava || 0, 'face pface')}<b>${esc(profName(p))}</b><small>${ICON.star(GOLD)}${st.stars} · ${esc(t('levelsDone', { n: st.levels }))}</small></button>
+      <button type="button" class="pedit" data-edit="${p.id}" aria-label="${esc(t('editPlayer'))}">✎</button></div>`;
+  }).join('');
+  modal(`<h3>${esc(t('whoPlays'))}</h3><p class="sub">${esc(t('whoPlaysSub'))}</p>
+    <div class="pgrid">${cards}${META.list.length < 6 ? `<button type="button" class="pcard add" id="pAdd"><span>+</span><b>${esc(t('addPlayer'))}</b></button>` : ''}</div>
+    <div class="btns"><button class="btn cream" id="pBoard" type="button">🏆 ${esc(t('familyBoard'))}</button>
+    ${choosing ? '' : `<button class="btn cream" id="pClose" type="button">${t('back')}</button>`}</div>`, root => {
+    root.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { sound.select(); switchProfile(b.dataset.pick, then); });
+    root.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editProfile(b.dataset.edit, () => showProfiles(choosing, then)));
+    if ($('pAdd')) $('pAdd').onclick = () => editProfile(null, () => showProfiles(choosing, then));
+    $('pBoard').onclick = () => showFamilyBoard(() => showProfiles(choosing, then));
+    if ($('pClose')) $('pClose').onclick = () => { closeModal(); then && then(); };
+  });
+}
+function switchProfile(id, then) {
+  if (id !== PID) { persist(); loadProfile(id); touchDay(); toast(t('helloShort', { name: profName(curProfile()) }), 2400); }
+  closeModal(); showTitle(); scene.setColorTarget(0.6 + regionProgress() * 0.4);
+  if (!offerResume(then)) { /* không có ván dở */ }
+}
+function editProfile(id, back, first) {
+  const isNew = !id;
+  const p = isNew ? { id: store.newId(META), name: '', ava: (META.list.length * 5) % 24, color: META.list.length % PCOLORS.length } : { ...META.list.find(x => x.id === id) };
+  const st = isNew ? null : profStats(profData(p.id));
+  modal(`<h3>${esc(first ? t('welcomeName') : isNew ? t('addPlayer') : t('editPlayer'))}</h3>
+    <input class="mkname" id="pName" maxlength="14" placeholder="${esc(t('namePh'))}" value="${esc(p.name)}">
+    <p class="sub">${esc(t('pickAvatar'))}</p>
+    <div class="avgrid">${Array.from({ length: 24 }, (_, i) => `<button type="button" class="av ${i === p.ava ? 'on' : ''}" data-av="${i}">${face(i)}</button>`).join('')}</div>
+    <div class="colrow">${PCOLORS.map((c, i) => `<button type="button" class="col ${i === p.color ? 'on' : ''}" data-col="${i}" style="background:${c}" aria-label="màu ${i + 1}"></button>`).join('')}</div>
+    ${st ? `<div class="pstats">
+      <span><b>${st.levels}</b>${esc(t('st_levels'))}</span><span><b>${st.stars}</b>${esc(t('st_stars'))}</span><span><b>${st.animals}</b>${esc(t('st_animals'))}</span>
+      <span><b>${esc(fmtHours(st.hours))}</b>${esc(t('st_time'))}</span><span><b>${st.streak}</b>${esc(t('st_streak'))}</span><span><b>${st.endless}</b>${esc(t('st_endless'))}</span></div>` : ''}
+    <div class="btns"><button class="btn green" id="pSave" type="button">${esc(isNew ? t('create') : t('saveBtn'))}</button>
+    ${!isNew && !first && META.list.length > 1 ? `<button class="btn cream" id="pDel" type="button">${esc(t('deletePlayer'))}</button>` : ''}
+    ${first ? '' : `<button class="btn cream" id="pBack" type="button">${t('back')}</button>`}</div>`, root => {
+    root.querySelectorAll('[data-av]').forEach(b => b.onclick = () => { p.ava = +b.dataset.av; root.querySelectorAll('.av').forEach(x => x.classList.toggle('on', x === b)); sound.select(); });
+    root.querySelectorAll('[data-col]').forEach(b => b.onclick = () => { p.color = +b.dataset.col; root.querySelectorAll('.col').forEach(x => x.classList.toggle('on', x === b)); sound.select(); });
+    $('pSave').onclick = () => {
+      p.name = $('pName').value.trim().slice(0, 14);
+      if (!p.name) { sound.wrong(); toast(t('needName')); $('pName').focus(); return; }
+      if (isNew) {
+        META.list.push({ id: p.id, name: p.name, ava: p.ava, color: p.color, created: Date.now() });
+        store.writeSave(p.id, JSON.stringify({ ...saveDefaults(), lang: save.lang, story: false, savedAt: Date.now() }));
+        store.saveMeta(META); sound.free(); switchProfile(p.id); return;
+      }
+      Object.assign(META.list.find(x => x.id === p.id), { name: p.name, ava: p.ava, color: p.color }); store.saveMeta(META); sound.free();
+      renderWho(); back && back();
+    };
+    if ($('pDel')) $('pDel').onclick = () => modal(`<h3>${esc(t('deletePlayer'))}</h3><p>${esc(t('deleteAsk', { name: profName(p), n: st ? st.stars : 0 }))}</p>
+      <div class="btns"><button class="btn cream" id="dYes" type="button">${esc(t('deleteYes'))}</button><button class="btn green" id="dNo" type="button">${t('cancel')}</button></div>`, () => {
+      $('dNo').onclick = () => editProfile(id, back);
+      $('dYes').onclick = () => {
+        META.list = META.list.filter(x => x.id !== p.id); store.removeProfile(p.id);
+        if (PID === p.id) loadProfile(META.list[0].id); else store.saveMeta(META);
+        renderWho(); toast(t('deleted')); back && back();
+      };
+    });
+    if ($('pBack')) $('pBack').onclick = back || closeModal;
+  });
+}
+function showFamilyBoard(back) {
+  persist();
+  const rows = META.list.map(p => ({ p, st: profStats(profData(p.id)) })).sort((a, b) => b.st.stars - a.st.stars || b.st.endless - a.st.endless);
+  const medal = i => ['🥇', '🥈', '🥉'][i] || (i + 1);
+  modal(`<h3>🏆 ${esc(t('familyBoard'))}</h3>
+    <div class="fboard"><div class="frow fh"><span></span><span></span><span>${ICON.star(GOLD)}</span><span>${esc(t('st_levelsShort'))}</span><span>♾</span><span>⏱</span></div>
+    ${rows.map(({ p, st }, i) => `<div class="frow ${p.id === PID ? 'cur' : ''}" style="--pc:${PCOLORS[p.color || 0]}"><span class="md">${medal(i)}</span><span class="fn">${face(p.ava || 0)}<b>${esc(profName(p))}</b></span><span>${st.stars}</span><span>${st.levels}</span><span>${st.endless}</span><span>${esc(fmtHours(st.hours))}</span></div>`).join('')}</div>
+    <div class="btns"><button class="btn green" id="fOk" type="button">${t('ok')}</button></div>`, () => { $('fOk').onclick = back || closeModal; });
+}
+
+// ---------- tự lưu ván đang chơi (văng app vào lại vẫn chơi tiếp) ----------
+function snapRun() {
+  const g = game;
+  if (!g || g.over || g.lab != null || g.tutorial && !g.board) return;
+  const b = g.board, bo = {};
+  for (const k of Object.keys(b)) bo[k] = k === 'ground' ? [...b.ground] : b[k];
+  const f = {};
+  for (const k of ['score', 'time', 'timeMax', 'energy', 'charges', 'shuffles', 'stats', 'elapsed', 'greyTimer', 'evTimer', 'evCount', 'frozen', 'bossHit', 'ghostTimer', 'total', 'cagesTotal', 'duel', 'endless']) f[k] = g[k];
+  const data = { v: 1, at: Date.now(), start: { ...g.start, def: g.def }, board: bo, goal: g.goal, f };
+  try { store.set(store.runKey(PID), JSON.stringify(data)); } catch (e) { /* bỏ qua */ }
+}
+function clearRun() { store.del(store.runKey(PID)); }
+function readRun() {
+  try { const r = JSON.parse(store.get(store.runKey(PID)) || 'null'); if (r && r.v === 1 && r.board && Date.now() - r.at < 14 * 864e5) return r; } catch (e) { /* hỏng thì bỏ */ }
+  return null;
+}
+function restoreBoard(bo) { const nb = new Board(bo.R, bo.C); Object.assign(nb, bo); nb.ground = new Map(bo.ground || []); return nb; }
+function runLabel(r) {
+  const st = r.start;
+  if (st.endless) return t('endlessStage', { n: st.endless.stage });
+  if (st.duel) return t('duel');
+  if (st.custom) return st.custom.name || t('custom');
+  if (st.daily) return t('daily');
+  return `${t('level')} ${st.li + 1}`;
+}
+function offerResume(then) {
+  const r = readRun();
+  if (!r) { then && then(); return false; }
+  modal(`${face(r.start.rescueIdx || 0, 'face big')}<h3>${esc(t('resumeTitle'))}</h3>
+    <p>${esc(t('resumeAsk', { name: runLabel(r), time: fmt(r.f.time), score: r.f.score }))}</p>
+    <div class="btns"><button class="btn green" id="rsGo" type="button">${esc(t('resumeGo'))}</button><button class="btn cream" id="rsNo" type="button">${esc(t('resumeDrop'))}</button></div>`, () => {
+    $('rsGo').onclick = () => { sound.select(); startGame(r.start, r); };
+    $('rsNo').onclick = () => { clearRun(); closeModal(); then && then(); };
+  });
+  return true;
+}
 
 const rescued = () => [...new Set(LEVELS.map((L, i) => (save.stars[i] > 0 ? animalIndex(L.rescue) : -1)).filter(i => i >= 0))];
 // Chương: mỗi chương có bản đồ riêng. Màn thử thách (tím) không bắt buộc để đi tiếp.
@@ -57,10 +246,39 @@ function show(id) {
   for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
   screen = id;
 }
-let toastTimer = 0;
-function toast(msg, ms = 1600) {
-  const el = $('toast'); el.textContent = msg; el.classList.add('on');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), ms);
+// ---------- nhịp chữ: thông báo xếp hàng, đủ thời gian đọc, chạm để tắt ----------
+const SPEED = { slow: 1.45, mid: 1, fast: 0.72 };
+const speedF = () => SPEED[save.textSpeed] || 1;
+/** Thời gian đọc một câu: ~55 ms/ký tự, ít nhất 2,5 giây, tối đa 7 giây (nhân hệ số tốc độ chữ). */
+const readMs = (msg, min = 2500) => Math.round(Math.min(7000, Math.max(min, 1400 + String(msg).length * 55)) * speedF());
+let toastTimer = 0, toastCur = null;
+const toastQ = [], msgLog = [];
+function toast(msg, ms = 0) {
+  if (!msg) return;
+  if (toastCur === msg || toastQ.some(q => q.msg === msg)) return;
+  msgLog.unshift({ msg, at: Date.now() }); msgLog.length = Math.min(msgLog.length, 12);
+  toastQ.push({ msg, ms: Math.max(ms, readMs(msg)) });
+  if (toastQ.length > 3) toastQ.splice(0, toastQ.length - 3);
+  if (!toastCur) nextToast();
+}
+function nextToast() {
+  const el = $('toast'); const q = toastQ.shift();
+  if (!q) { toastCur = null; el.classList.remove('on'); return; }
+  toastCur = q.msg; el.textContent = q.msg; el.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(endToast, q.ms);
+}
+function endToast() {
+  clearTimeout(toastTimer); $('toast').classList.remove('on');
+  setTimeout(nextToast, 280); toastCur = toastCur && '…';
+}
+// Gõ chữ dần như người kể chuyện; chạm để hiện hết. Gọi done() khi xong.
+function typeText(el, text, done) {
+  clearInterval(el._tw); el.textContent = '';
+  const chars = [...String(text)]; let i = 0;
+  const step = Math.max(12, 30 * speedF());
+  const finish = () => { clearInterval(el._tw); el.textContent = text; el.onclick = null; if (el.isConnected && done) done(); };
+  el.onclick = finish;
+  el._tw = setInterval(() => { i += 1; el.textContent = chars.slice(0, i).join(''); if (i >= chars.length) finish(); }, step);
 }
 function floater(text, x, y, cls = '') {
   const el = document.createElement('div'); el.className = 'float ' + cls; el.textContent = text;
@@ -70,14 +288,15 @@ function floater(text, x, y, cls = '') {
 // Hình hiệu ứng to bật lên giữa màn hình (kỹ năng)
 function fxPop(name) {
   const el = document.createElement('img'); el.className = 'fxpop'; el.src = UI(name); el.alt = '';
-  $('floaters').appendChild(el); setTimeout(() => el.remove(), 1100);
+  $('floaters').appendChild(el); setTimeout(() => el.remove(), 1700);
 }
 // Băng rôn biến cố: hình + chữ dưới thanh trên cùng
 function eventBanner(name, text) {
   const el = $('evban');
   el.innerHTML = `${name ? img(name) : ''}<span>${esc(text)}</span>`;
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
-  clearTimeout(eventBanner.t); eventBanner.t = setTimeout(() => el.classList.remove('on'), 2600);
+  clearTimeout(eventBanner.t); eventBanner.t = setTimeout(() => el.classList.remove('on'), readMs(text, 4000));
+  msgLog.unshift({ msg: text, at: Date.now() }); msgLog.length = Math.min(msgLog.length, 12);
 }
 function vibrate(ms) { if (save.vib && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { /* bỏ qua */ } }
 function modal(html, onBind) {
@@ -167,14 +386,24 @@ async function boot() {
   bindInput();
   const h = window.claude && window.claude.hot;
   if (h && h.snapshot) h.snapshot(() => ({ screen, li: game ? game.li : null }));
-  const start = d => { if (d && d.screen === 'scrMap') showMap(); else showTitle(); };
+  const start = d => {
+    if (d && d.screen === 'scrMap') { showMap(); return; }
+    showTitle(); touchDay();
+    if (saveRecovered) setTimeout(() => toast(t('saveRecovered'), 4000), 600);
+    const p = curProfile();
+    if (META.list.length > 1) showProfiles(true, () => {});
+    else if (!p.name) editProfile(p.id, () => { closeModal(); if (!offerResume()) maybeInstallHint(); }, true);
+    else if (!offerResume()) maybeInstallHint();
+  };
+  registerSW();
   if (h && h.ready) h.ready(start); else start(h && h.data ? h.data : {});
 }
 function fatal(msg) { $('loading').hidden = true; $('fatalMsg').textContent = msg; $('fatal').hidden = false; }
 
 // ---------- màn chào / câu chuyện ----------
 function showTitle() {
-  game = null; closeModal(); stopZoo(); show('scrTitle'); applyTexts();
+  if (game && !game.over) clearRun();
+  game = null; closeModal(); stopZoo(); show('scrTitle'); applyTexts(); renderWho(); renderInstall();
   setBg('bg');
   scene.setMode('menu'); scene.setZooAnimals(rescued());
   scene.setColorTarget(0.6 + regionProgress() * 0.4);
@@ -185,7 +414,8 @@ function showStory(then) {
   scene.setColorTarget(0.02);
   const lines = t('story'); let i = 0;
   const render = () => {
-    $('storyText').textContent = lines[i];
+    $('bStoryNext').style.visibility = 'hidden';
+    typeText($('storyText'), lines[i], () => { $('bStoryNext').style.visibility = 'visible'; });
     $('storyDots').innerHTML = lines.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
     $('bStoryNext').textContent = i < lines.length - 1 ? '›' : t('start');
     if (i === 2) scene.setColorTarget(0.35);
@@ -200,6 +430,7 @@ function showStory(then) {
 // ---------- bản đồ 3 khu ----------
 function showMap() {
   document.body.classList.remove('duel1', 'duel2');
+  if (game && !game.over) clearRun();
   game = null; closeModal(); stopZoo(); show('scrMap');
   const cur = currentLevel(), reg = regionOf(cur), today = dayKey();
   setBg(reg.bg);
@@ -404,27 +635,29 @@ function sweepPath(path, mid) {
   floater(parts.join('  '), mid.x, mid.y - 70, 'time');
   if (n >= 3) {
     g.time = Math.min(g.timeMax + 30, g.time + 3); g.timeMax = Math.max(g.timeMax, g.time);
-    setTimeout(() => floater(t('goldPath'), mid.x, mid.y - 120, 'combo'), 250);
+    setTimeout(() => toast(t('goldPath')), 250);
   }
   return n;
 }
 
-function startGame(start) {
+function startGame(start, snap) {
   closeModal(); stopZoo();
-  const { def, region, rescueIdx, li, daily } = start;
-  const gen = generateLevel({ ...def, include: [rescueIdx] }, start.seed != null ? makeRng(start.seed) : rand);
+  const { region, rescueIdx, li, daily } = start;
+  const def = snap ? start.def : shapeDef(start.def);
+  const gen = snap ? { board: restoreBoard(snap.board), goal: snap.goal } : generateLevel({ ...def, include: [rescueIdx] }, start.seed != null ? makeRng(start.seed) : rand);
   const charges = {};
   for (const k of Object.keys(CONFIG.skills)) charges[k] = skillUnlocked(k) ? CONFIG.skills[k].charges : 0;
   game = {
     start, li, def, daily: !!daily, lab: start.lab ?? null, stats: { bloom: 0, gems: 0, ghosts: 0 }, ghostTimer: 0, relax: !!save.relax && !daily, region, board: gen.board, goal: gen.goal, rescueIdx, score: 0,
     time: def.time, timeMax: def.time, sel: null, combo: 0, lastMatch: 0, energy: 0, charges,
-    endless: start.endless || null, duel: start.duel ? { turn: 0, scores: [0, 0], left: start.duel.turnTime, turnTime: start.duel.turnTime, size: start.duel.size } : null, custom: start.custom || null,
+    endless: start.endless || null, duel: start.duel ? { turn: 0, scores: [0, 0], left: start.duel.turnTime, turnTime: start.duel.turnTime, size: start.duel.size, names: start.duel.names || [t('player', { n: 1 }), t('player', { n: 2 })] } : null, custom: start.custom || null,
     shuffles: CONFIG.shufflesPerLevel + (start.endless ? start.endless.buffs.shuffle : 0), targeting: null, greyTimer: 0, over: false, paused: false, busy: false,
     total: gen.board.clearableLeft(), cagesTotal: gen.board.cagesLeft(), tutorial: false, tutQueue: [],
     frozen: 0, elapsed: 0, evTimer: 0, evCount: 0, events: daily || (li >= 1 && !def.guide), bossHit: 0,
   };
   if (game.duel) { game.relax = true; for (const k of Object.keys(game.charges)) game.charges[k] = 0; }
   if (start.endless) game.energy = Math.min(90, start.endless.buffs.energy * 30);
+  if (snap) Object.assign(game, snap.f);
   sound.setTheme(start.endless ? 9 : li >= 0 ? chapterOf(li).id : 1);
   setBg(region.bg);
   show('scrGame');
@@ -432,6 +665,7 @@ function startGame(start) {
   scene.setColorTarget(game.lab != null || game.board.terrain ? 1 : 0.15, true);
   renderHud(); renderSkills();
   requestAnimationFrame(() => scene.setInsets($('hudTop').offsetHeight + 6, $('hudBottom').offsetHeight + 8));
+  if (snap) { game.tutQueue = []; setTimeout(() => { toast(t('resumed'), 2600); pauseGame(); }, 500); snapRun(); return; }
   if (def.gravity && def.gravity !== 'none') setTimeout(() => toast(t('gravity_' + def.gravity), 2200), 400);
   const q = [];
   if (def.tutorial) q.push(def.tutorial);
@@ -439,6 +673,7 @@ function startGame(start) {
   if (game.events && !daily && !start.endless) q.push('events');
   game.tutQueue = q.filter(k => !save.tut[k]);
   nextTutorial();
+  snapRun();
 }
 
 function nextTutorial() {
@@ -447,8 +682,9 @@ function nextTutorial() {
   game.tutorial = true;
   const el = $('tut');
   const ico = { ice: 'ice', stone: 'rock', cage: 'cage', clock: 'clock', boss: 'trum-may', bossqua: 'trum-qua', bossgolem: 'trum-golem', events: 'bc-loc-xoay', gems: 'bc-pha-le', ghost: 'dh-gio', terrain: 'dh-hoa', thorn: 'dh-gai', key: 'dh-chia-khoa', portal: 'e:🌀', mirror: 'e:🪞', arrow: 'e:⬆️' }[key];
-  el.innerHTML = `${ico ? (ico.startsWith('e:') ? `<span class="tico emo">${ico.slice(2)}</span>` : `<img class="tico" src="${UI(ico)}" alt="">`) : face(game.rescueIdx)}<div><p>${esc(t('tut_' + key))}</p><button class="btn green" type="button" id="bTutOk">${t('ok')}</button></div>`;
+  el.innerHTML = `${ico ? (ico.startsWith('e:') ? `<span class="tico emo">${ico.slice(2)}</span>` : `<img class="tico" src="${UI(ico)}" alt="">`) : face(game.rescueIdx)}<div><p id="tutTxt"></p><button class="btn green" type="button" id="bTutOk" style="visibility:hidden">${t('ok')}</button></div>`;
   el.hidden = false;
+  typeText($('tutTxt'), t('tut_' + key), () => { const b = $('bTutOk'); if (b) b.style.visibility = 'visible'; });
   $('bTutOk').onclick = () => { el.hidden = true; game.tutorial = false; save.tut[key] = true; persist(); sound.select(); nextTutorial(); };
 }
 
@@ -584,13 +820,20 @@ const DUEL_SIZES = {
 };
 function showDuelSetup() {
   const w = save.duelWins || [0, 0];
+  const others = META.list.filter(p => p.id !== PID);
+  let p2 = showDuelSetup.p2 && others.some(o => o.id === showDuelSetup.p2) ? showDuelSetup.p2 : 'guest';
   modal(`<span class="emo big">⚔️</span><h3>${esc(t('duel'))}</h3><p>${esc(t('duelRules'))}</p>
+    <p class="sub">${esc(t('duelVs'))}</p>
+    <div class="vsrow"><span class="pchip on" style="--pc:${PCOLORS[curProfile().color || 0]}">${face(curProfile().ava || 0)}<b>${esc(profName(curProfile()))}</b></span><i>VS</i>
+    <span class="p2pick">${others.map(o => `<button type="button" class="pchip ${p2 === o.id ? 'on' : ''}" data-p2="${o.id}" style="--pc:${PCOLORS[o.color || 0]}">${face(o.ava || 0)}<b>${esc(profName(o))}</b></button>`).join('')}
+    <button type="button" class="pchip ${p2 === 'guest' ? 'on' : ''}" data-p2="guest" style="--pc:#888">${face(23)}<b>${esc(t('guest'))}</b></button></span></div>
     <p class="sub">${esc(t('duelTally', { a: w[0], b: w[1] }))}</p>
     <div class="btns">
       <button class="btn green" data-s="s" type="button">${esc(t('duelSize_s'))}</button>
       <button class="btn green" data-s="m" type="button">${esc(t('duelSize_m'))}</button>
       <button class="btn green" data-s="l" type="button">${esc(t('duelSize_l'))}</button>
       <button class="btn cream" id="mClose" type="button">${t('back')}</button></div>`, root => {
+    root.querySelectorAll('[data-p2]').forEach(b => b.onclick = () => { showDuelSetup.p2 = b.dataset.p2; sound.select(); showDuelSetup(); });
     root.querySelectorAll('[data-s]').forEach(b => b.onclick = () => startDuel(b.dataset.s));
     $('mClose').onclick = showModes;
   });
@@ -600,8 +843,10 @@ function startDuel(size) {
   const tut = { seeds: 'terrain', gems: 'gems', thorns: 'thorn', keys: 'key', ghosts: 'ghost', portals: 'portal' };
   def.tutorial = Object.keys(def.terrain).map(k => tut[k]).find(k => k && !save.tut[k]);
   const pool = rescued().length ? rescued() : [0];
-  startGame({ li: -1, duel: { turnTime: 12, size }, def, region: REGIONS[Math.floor(rand() * REGIONS.length)], rescueIdx: pool[Math.floor(rand() * pool.length)] });
-  setTimeout(() => toast(t('duelStart')), 400);
+  const o = META.list.find(p => p.id === showDuelSetup.p2);
+  const names = [profName(curProfile()), o ? profName(o) : t('guest')];
+  startGame({ li: -1, duel: { turnTime: 12, size, names }, def, region: REGIONS[Math.floor(rand() * REGIONS.length)], rescueIdx: pool[Math.floor(rand() * pool.length)] });
+  setTimeout(() => toast(t('duelStart', { name: names[0] }), 2600), 400);
 }
 function duelScored(pts, swept, mid) {
   const d = game.duel; d.scores[d.turn] += pts;
@@ -610,7 +855,7 @@ function duelScored(pts, swept, mid) {
 }
 function duelNext() {
   const d = game.duel; deselect(); d.turn = 1 - d.turn; d.left = d.turnTime; sound.boing();
-  eventBanner(null, t('duelYourTurn', { n: d.turn + 1 }));
+  eventBanner(null, t('duelYourTurn', { name: d.names[d.turn] }));
   renderHud();
 }
 function duelEnd(g) {
@@ -619,8 +864,8 @@ function duelEnd(g) {
   $('evban').classList.remove('on');
   document.body.classList.remove('duel1', 'duel2');
   scene.setColorTarget(1); scene.celebrate(g.rescueIdx, k => sound.firework(k)); sound.win();
-  setTimeout(() => modal(`<span class="emo big">${win < 0 ? '🤝' : '🏆'}</span><h3>${esc(win < 0 ? t('duelDraw') : t('duelWin', { n: win + 1 }))}</h3>
-    <p class="duelres"><span class="dp p1">${esc(t('player', { n: 1 }))}<b>${a}</b></span><span class="dp p2">${esc(t('player', { n: 2 }))}<b>${b}</b></span></p>
+  setTimeout(() => modal(`<span class="emo big">${win < 0 ? '🤝' : '🏆'}</span><h3>${esc(win < 0 ? t('duelDraw') : t('duelWin', { name: g.duel.names[win] }))}</h3>
+    <p class="duelres"><span class="dp p1">${esc(g.duel.names[0])}<b>${a}</b></span><span class="dp p2">${esc(g.duel.names[1])}<b>${b}</b></span></p>
     <p class="sub">${esc(t('duelTally', { a: save.duelWins[0], b: save.duelWins[1] }))}</p>
     <div class="btns"><button class="btn green" id="mAgain" type="button">${esc(t('duelAgain'))}</button><button class="btn cream" id="mMap" type="button">${t('toMap')}</button></div>`, () => {
     $('mAgain').onclick = () => startDuel(g.duel.size); $('mMap').onclick = showMap;
@@ -756,8 +1001,11 @@ function customWin(g, stars) {
 // ---------- Chuyện mở chương ----------
 function showChapterStory(ch) {
   save.seenChap[ch.id] = true; persist(); sound.free();
-  modal(`${img(ch.badge, 'bigimg pop')}<p class="sub">${esc(t('chapter', { n: ch.id }))}</p><h3>${esc(nm(ch.name))}</h3><p>${esc(t('story_ch' + ch.id))}</p>
-    <div class="btns"><button class="btn green" id="mOk" type="button">${esc(t('enterRegion'))}</button></div>`, () => { $('mOk').onclick = closeModal; });
+  modal(`${img(ch.badge, 'bigimg pop')}<p class="sub">${esc(t('chapter', { n: ch.id }))}</p><h3>${esc(nm(ch.name))}</h3><p class="explain" id="chTxt"></p>
+    <div class="btns"><button class="btn green" id="mOk" type="button" style="visibility:hidden">${esc(t('enterRegion'))}</button></div>`, () => {
+    typeText($('chTxt'), t('story_ch' + ch.id), () => { const b = $('mOk'); if (b) b.style.visibility = 'visible'; });
+    $('mOk').onclick = closeModal;
+  });
 }
 
 // ---------- Sao lưu / khôi phục tiến độ ----------
@@ -765,20 +1013,28 @@ const b64u = bytes => { let s = ''; for (const x of bytes) s += String.fromCharC
 const unb64u = str => { const s = atob(str.replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, c => c.charCodeAt(0)); };
 async function pipe(bytes, stream) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
 async function makeBackup() {
-  const raw = new TextEncoder().encode(JSON.stringify(save));
-  if (typeof CompressionStream !== 'undefined') return 'NT2.' + b64u(await pipe(raw, new CompressionStream('deflate-raw')));
-  return 'NT1.' + b64u(raw);
+  persist();
+  const saves = {};
+  for (const p of META.list) { const r = store.readSave(p.id); if (r.data) saves[p.id] = r.data; }
+  const raw = new TextEncoder().encode(JSON.stringify({ __all: 1, meta: { v: 1, list: META.list }, saves }));
+  if (typeof CompressionStream !== 'undefined') return 'NT4.' + b64u(await pipe(raw, new CompressionStream('deflate-raw')));
+  return 'NT3.' + b64u(raw);
 }
 async function readBackup(code) {
   const c = (code || '').replace(/\s+/g, '');
-  const m = /^NT([12])\.([A-Za-z0-9_-]+)$/.exec(c); if (!m) throw new Error('format');
+  const m = /^NT([1-4])\.([A-Za-z0-9_-]+)$/.exec(c); if (!m) throw new Error('format');
   let bytes = unb64u(m[2]);
-  if (m[1] === '2') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'));
+  if (m[1] === '2' || m[1] === '4') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'));
   const data = JSON.parse(new TextDecoder().decode(bytes));
+  if (data && data.__all) {
+    if (!data.meta || !Array.isArray(data.meta.list) || !data.meta.list.length || !data.saves) throw new Error('data');
+    for (const sv of Object.values(data.saves)) if (!Array.isArray(sv.stars)) throw new Error('data');
+    return data;
+  }
   if (!data || !Array.isArray(data.stars)) throw new Error('data');
   return data;
 }
-const starSum = d => (d.stars || []).reduce((a, b) => a + (b || 0), 0);
+const starSum = d => d && d.__all ? Object.values(d.saves).reduce((a, s) => a + starSum(s), 0) : ((d && d.stars) || []).reduce((a, b) => a + (b || 0), 0);
 function backupNudge(first) {
   if (!first || game.daily) return '';
   const n = save.stars.filter(x => x > 0).length;
@@ -838,11 +1094,15 @@ function showRestore(back) {
     $('rGo').onclick = async () => {
       let data;
       try { data = await readBackup($('rCode').value); } catch (e) { sound.wrong(); toast(t('restoreBad'), 2600); return; }
-      modal(`<h3>${esc(t('restoreTitle'))}</h3><p>${esc(t('restoreConfirm', { a: starSum(save), b: starSum(data) }))}</p>
+      modal(`<h3>${esc(t('restoreTitle'))}</h3><p>${esc(data.__all ? t('restoreConfirmAll', { n: data.meta.list.length, names: data.meta.list.map(profName).join(', '), b: starSum(data) }) : t('restoreConfirm', { a: starSum(save), b: starSum(data) }))}</p>
         <div class="btns"><button class="btn green" id="rYes" type="button">${esc(t('restoreGo'))}</button><button class="btn cream" id="rNo" type="button">${t('cancel')}</button></div>`, () => {
         $('rNo').onclick = back || closeModal;
         $('rYes').onclick = () => {
-          try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ...data, backupAt: Date.now() })); } catch (e) { toast(t('restoreBad')); return; }
+          if (data.__all) {
+            const m = data.meta; m.active = m.list.some(p => p.id === PID) ? PID : m.list[0].id;
+            for (const [id, sv] of Object.entries(data.saves)) store.writeSave(id, JSON.stringify({ ...sv, backupAt: Date.now(), savedAt: Date.now() }));
+            store.saveMeta(m);
+          } else if (!store.writeSave(PID, JSON.stringify({ ...data, backupAt: Date.now(), savedAt: Date.now() }))) { toast(t('restoreBad')); return; }
           toast(t('restoreDone')); setTimeout(() => location.reload(), 700);
         };
       });
@@ -878,7 +1138,7 @@ function renderHud() {
   $('scoreChip').textContent = g.score.toLocaleString(getLang() === 'vi' ? 'vi-VN' : 'en-US');
   if (g.duel) $('scoreChip').innerHTML = `<span class="dp p1 ${g.duel.turn === 0 ? 'on' : ''}">${g.duel.scores[0]}</span><span class="dp p2 ${g.duel.turn === 1 ? 'on' : ''}">${g.duel.scores[1]}</span>`;
   document.body.classList.toggle('duel1', !!g.duel && g.duel.turn === 0); document.body.classList.toggle('duel2', !!g.duel && g.duel.turn === 1);
-  $('timeTxt').textContent = g.duel ? t('duelTurn', { n: g.duel.turn + 1, s: Math.max(0, Math.ceil(g.duel.left)) }) : g.relax ? t('relaxOn') : fmt(g.time);
+  $('timeTxt').textContent = g.duel ? t('duelTurn', { name: g.duel.names[g.duel.turn], s: Math.max(0, Math.ceil(g.duel.left)) }) : g.relax ? t('relaxOn') : fmt(g.time);
   $('timer').classList.toggle('relax', !!g.relax && !g.duel);
   const f = g.duel ? Math.max(0, Math.min(1, g.duel.left / g.duel.turnTime)) : Math.max(0, Math.min(1, g.time / g.timeMax));
   $('timerBar').style.transform = `scaleX(${f})`;
@@ -988,6 +1248,7 @@ function afterRemove(ev, mid) {
 }
 function afterChange() {
   const g = game;
+  if (!goalDone()) snapRun();
   scene.setColorTarget(g.lab != null || g.board.terrain ? 1 : 0.15 + goalProgress() * 0.8);
   renderHud(); renderSkills();
   if (goalDone()) { g.busy = true; setTimeout(win, 520); return; }
@@ -1040,7 +1301,7 @@ function gainBonus(kind, mid) {
     };
     setTimeout(help, 650);
   }
-  floater(t('got_' + kind), mid.x, mid.y - 70, 'time');
+  floater('✓', mid.x, mid.y - 70, 'time'); toast(t('got_' + kind));
 }
 
 function grantEnergy() {
@@ -1097,8 +1358,14 @@ function doShuffle() {
   scene.setHint([]); renderHud();
 }
 
+function skillSays(k) {
+  const first = !save.tut['sk_' + k];
+  if (first) { save.tut['sk_' + k] = 1; persist(); }
+  if (k !== 'hint') toast(first ? `${t('skill_' + k)}: ${t('skillDesc_' + k)}` : t('skill_' + k));
+}
 function useSkill(k) {
   const g = game; if (!canAct() || g.busy || g.charges[k] <= 0) return;
+  skillSays(k);
   if (k === 'hint') {
     const m = bestHint(); if (!m) return;
     g.charges.hint--; scene.setHint([m.a, m.b]); sound.skill(); fxPop(CONFIG.skillArt.hint);
@@ -1181,15 +1448,29 @@ function fireEvent(kind) {
     for (const x of cand.slice(0, 3)) { x.ice = 1; scene.setIce(x); }
     sound.crack();
   }
-  eventBanner(art, t('ev_' + type));
   sound.grey();
   renderHud();
+  if (!save.tut['ev_' + type] && !g.duel) {
+    save.tut['ev_' + type] = 1; persist();
+    explainCard(art, t('evNew'), t('ev_' + type));
+  } else eventBanner(art, t('ev_' + type));
   if (!g.board.findMove()) checkDeadlock();
 }
 function rockOn(list) {
   for (const x of list) { if (game.sel === x) deselect(); x.cage = true; x.rocky = true; scene.setCage(x, true); }
   game.cagesTotal = Math.max(game.cagesTotal, game.board.cagesLeft());
   sound.crack(); vibrate(25);
+}
+// Lần đầu gặp điều mới: dừng đồng hồ, giải thích rõ, chờ người chơi bấm "Hiểu rồi"
+function explainCard(art, title, text) {
+  const g = game; if (!g || g.over) return;
+  g.paused = true; deselect();
+  modal(`${img(art, 'bigimg pop')}<p class="sub">${esc(title)}</p><p class="explain" id="exTxt"></p><p class="sub paused">${esc(t('clockPaused'))}</p>
+    <div class="btns"><button class="btn green" id="exOk" type="button" style="visibility:hidden">${esc(t('gotIt'))}</button></div>`, () => {
+    typeText($('exTxt'), text, () => { const b = $('exOk'); if (b) b.style.visibility = 'visible'; });
+    $('exOk').onclick = () => { closeModal(); g.paused = false; sound.select(); };
+  });
+  msgLog.unshift({ msg: text, at: Date.now() });
 }
 function bossAttack() {
   const g = game, b = g.def.boss;
@@ -1204,10 +1485,15 @@ function bossAttack() {
     if (g.relax) { renderHud(); return; }
     g.time = Math.max(1, g.time - b.steal); sound.grey(); vibrate(25);
     floater('-' + b.steal + 's', innerWidth / 2, $('hudTop').offsetHeight + 40, 'steal');
-    eventBanner('trum-qua', t('boss_qua', { n: b.steal }));
+    if (!save.tut.bossAtk_qua) { save.tut.bossAtk_qua = 1; persist(); explainCard('trum-qua', t('bossNew'), t('boss_qua', { n: b.steal }) + ' ' + t('tut_bossqua')); }
+    else eventBanner('trum-qua', t('boss_qua', { n: b.steal }));
   } else if (b.id === 'golem') {
     const cand = eventCandidates();
-    if (cand.length > 4) { rockOn(cand.slice(0, 1)); eventBanner('trum-golem', t('boss_golem')); }
+    if (cand.length > 4) {
+      rockOn(cand.slice(0, 1));
+      if (!save.tut.bossAtk_golem) { save.tut.bossAtk_golem = 1; persist(); explainCard('trum-golem', t('bossNew'), t('boss_golem') + ' ' + t('tut_bossgolem')); }
+      else eventBanner('trum-golem', t('boss_golem'));
+    }
   }
   renderHud();
   const card = document.querySelector('.bosscard'); if (card) { card.classList.remove('hit'); void card.offsetWidth; card.classList.add('hit'); }
@@ -1219,12 +1505,12 @@ function onFrame() {
   const now = performance.now(), dt = Math.min(0.25, (now - lastWall) / 1000); lastWall = now;
   const g = game;
   if (!g || g.over || g.paused || g.tutorial || screen !== 'scrGame') return;
-  g.elapsed += dt;
+  g.elapsed += dt; save.playSec = (save.playSec || 0) + dt;
   if (g.frozen > 0) { g.frozen = Math.max(0, g.frozen - dt); if (!g.frozen) renderHud(); }
   else if (!g.relax) g.time -= dt;
   if (g.duel && !g.busy) {
     const d = g.duel; d.left -= dt;
-    if (d.left <= 0) { deselect(); toast(t('duelTimeUp', { n: d.turn + 1 })); duelNext(); }
+    if (d.left <= 0) { deselect(); toast(t('duelTimeUp', { name: d.names[d.turn] }), 2200); duelNext(); }
     if (((d.left * 4) | 0) !== d._hud) { d._hud = (d.left * 4) | 0; renderHud(); }
   }
   if (g.def.boss) {
@@ -1248,6 +1534,7 @@ function starsFor(g) { if (g.relax) return 1; const f = g.time / g.timeMax; retu
 
 function win() {
   const g = game; if (g.over) return;
+  clearRun();
   g.over = true; deselect();
   const bonus = g.relax ? 0 : Math.ceil(g.time) * 5; g.score += bonus;
   const stars = starsFor(g);
@@ -1308,6 +1595,7 @@ function win() {
 
 function lose(reason) {
   const g = game; if (g.over) return;
+  clearRun();
   g.over = true; deselect(); sound.lose(); vibrate([30, 40, 30]);
   renderHud();
   if (g.endless) { endlessLose(g, reason); return; }
@@ -1322,8 +1610,10 @@ function lose(reason) {
 
 function pauseGame() {
   const g = game; if (!g || g.over || g.paused) return;
+  snapRun();
   g.paused = true; sound.select();
   modal(`<h3>${t('pause')}</h3><p class="sub">${g.duel ? esc(t('duel')) : g.custom ? esc(g.custom.name || t('custom')) : g.endless ? esc(t('endlessStage', { n: g.endless.stage })) : g.lab != null ? esc(t('lab')) + ' ' + (g.lab + 1) : g.daily ? esc(t('daily')) : `${t('level')} ${g.li + 1}`} · ${t('score')} ${g.score} · ${fmt(g.time)}</p>
+    ${msgLog.length ? `<details class="mlog"><summary>${esc(t('msgLog'))} (${msgLog.length})</summary>${msgLog.map(m => `<p>${esc(m.msg)}</p>`).join('')}</details>` : ''}
     <div class="btns"><button class="btn green" id="mResume" type="button">${t('resume')}</button>
     <button class="btn cream" id="mRestart" type="button">${t('restart')}</button>
     <button class="btn cream" id="mSet" type="button">${t('settings')}</button>
@@ -1472,6 +1762,7 @@ function showSettings(onClose) {
     <div class="setrow">${t('lang')}${seg('sLang', [['vi', 'Tiếng Việt'], ['en', 'English']], getLang())}</div>
     <div class="setrow">${t('sound')}${onOff('sSfx', save.sfx)}</div>
     <div class="setrow">${t('music')}${onOff('sMusic', save.music)}</div>
+    <div class="setrow">${esc(t('textSpeed'))}${seg('sTxt', [['slow', t('ts_slow')], ['mid', t('ts_mid')], ['fast', t('ts_fast')]], save.textSpeed || 'mid')}</div>
     <div class="setrow">${t('vibrate')}${onOff('sVib', save.vib)}</div>
     <div class="setrow"><span>${t('relax')}<small class="sub" style="display:block;font-weight:600">${t('relaxSub')}</small></span>${onOff('sRelax', !!save.relax)}</div>
     <div class="setrow">${t('quality')}${seg('sQ', [['auto', t('qAuto')], ['low', t('qLow')], ['high', t('qHigh')]], save.quality)}</div>
@@ -1489,6 +1780,7 @@ function showSettings(onClose) {
     bindSeg('sLang', v => { save.lang = v; setLang(v); persist(); applyTexts(); showSettings(onClose); });
     bindSeg('sSfx', v => { save.sfx = v; sound.sfxOn = v; persist(); });
     bindSeg('sMusic', v => { save.music = v; sound.setMusic(v); persist(); });
+    bindSeg('sTxt', v => { save.textSpeed = v; persist(); toast(t('textSpeedDemo')); });
     bindSeg('sVib', v => { save.vib = v; persist(); });
     bindSeg('sRelax', v => { save.relax = v; persist(); if (game) { game.relax = v && !game.daily; renderHud(); } });
     bindSeg('sQ', v => { save.quality = v; persist(); scene.setQuality(resolveQuality()); });
@@ -1518,15 +1810,20 @@ function bindInput() {
   $('bPlay').onclick = () => { sound.select(); if (!save.story) showStory(showMap); else showMap(); };
   $('bZoo').onclick = () => { sound.select(); showZoo(); };
   $('bSettings').onclick = () => { sound.select(); showSettings(); };
+  $('bWho').onclick = () => { sound.select(); showProfiles(false); };
+  $('bInstall').onclick = () => { sound.select(); showInstall(); };
   $('bMapBack').onclick = () => { sound.select(); showTitle(); };
   $('bZooBack').onclick = () => { sound.select(); showTitle(); };
   $('bFeed').onclick = feedAnimals;
   $('bShop').onclick = showShop;
   $('bPause').onclick = pauseGame;
+  $('toast').onclick = endToast;
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { sound.suspend(); if (game && !game.over) pauseGame(); }
+    if (document.hidden) { sound.suspend(); if (game && !game.over) { snapRun(); pauseGame(); } persist(); }
     else sound.resume();
   });
+  addEventListener('pagehide', () => { if (game && !game.over) snapRun(); persist(); });
+  setInterval(() => { if (game && !game.over && !game.paused && screen === 'scrGame') snapRun(); }, 4000);
   addEventListener('resize', () => { if (screen === 'scrGame') scene.setInsets($('hudTop').offsetHeight + 6, $('hudBottom').offsetHeight + 8); if (screen === 'scrMap') showMap(); if (screen === 'scrZoo') layoutZoo(); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && screen === 'scrGame') { if (game && game.paused) { closeModal(); game.paused = false; } else pauseGame(); } });
   // Bầu trời CSS khử màu theo thế giới
@@ -1536,7 +1833,7 @@ function bindInput() {
 
 // ---------- cầu nối với vỏ app Android ----------
 // Vỏ APK gọi các hàm này khi app bị đưa xuống nền, quay lại, hoặc bấm nút Back.
-window.__appPause = () => { sound.suspend(); if (game && !game.over && screen === 'scrGame') pauseGame(); };
+window.__appPause = () => { sound.suspend(); if (game && !game.over && screen === 'scrGame') { snapRun(); pauseGame(); } persist(); };
 window.__appResume = () => { sound.resume(); };
 window.__appBack = () => {
   if (!$('fatal').hidden) return false;
