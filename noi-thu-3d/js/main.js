@@ -24,7 +24,7 @@ const heartIco = () => img('tim', 'ico');
 // ---------- lưu trữ ----------
 const save = (() => {
   const def = { lang: detectLang(), sfx: true, music: true, vib: true, quality: 'auto', stars: [], best: [], story: false, tut: {},
-    coins: 0, hearts: 0, deco: {}, fed: '', streak: 0, daily: {}, chestDay: '', strayDay: '', seenRegion: {}, lab: {} };
+    coins: 0, hearts: 0, deco: {}, fed: '', streak: 0, daily: {}, chestDay: '', strayDay: '', seenRegion: {}, lab: {}, seenChap: {}, endless: { best: 0, bestScore: 0 }, backupAt: 0, chap: 1 };
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s ? { ...def, ...s } : def; } catch (e) { return def; }
 })();
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* trình duyệt chặn lưu */ } };
@@ -211,9 +211,11 @@ function showMap() {
   $('coinPill').innerHTML = coinIco() + (save.coins || 0);
   // Nút thử thách ngày + rương mỗi ngày
   const dDone = save.daily[today] > 0, chestOpen = save.chestDay === today;
-  $('mapTools').innerHTML = `<button class="tool ${dDone ? 'done' : ''}" id="bDaily" type="button">${img('lich-ngay')}<span>${esc(t('daily'))}</span>${dDone ? '<b>✓</b>' : ''}</button>
+  $('mapTools').innerHTML = `<button class="tool ${dDone ? 'done' : ''}" id="bDaily" type="button">${img('lich-ngay')}<span>${esc(t('daily'))}<small>${esc(t('rule_' + DAILY_RULES[new Date().getDay()].id))}</small></span>${dDone ? '<b>✓</b>' : ''}</button>
     <button class="tool ${chestOpen ? 'done' : 'glow'}" id="bChest" type="button">${img(chestOpen ? 'ruong-mo' : 'ruong-dong')}<span>${esc(t('dailyChest'))}</span>${chestOpen ? '<b>✓</b>' : ''}</button>
+    <button class="tool ${endlessOpen() ? '' : 'locked'}" id="bEndless" type="button">${img('bc-loc-xoay')}<span>${esc(t('endless'))}<small>${endlessOpen() ? esc(t('endlessBest', { n: save.endless.best || 0 })) : esc(t('chapLocked', { n: ENDLESS_AFTER }))}</small></span></button>
     <button class="tool" id="bBook" type="button">${img('dh-chia-khoa')}<span>${esc(t('rulebook'))}</span></button>`;
+  $('bEndless').onclick = () => { if (!endlessOpen()) { sound.wrong(); toast(t('chapLocked', { n: ENDLESS_AFTER })); return; } sound.select(); showEndlessIntro(); };
   $('bBook').onclick = () => { sound.select(); showRulebook(); };
   // Thanh chọn chương
   $('chapBar').innerHTML = CHAPTERS.map(c => {
@@ -227,6 +229,8 @@ function showMap() {
     if (c.id === ch.id) return;
     sound.select(); save.chap = c.id; persist(); showMap();
   });
+  sound.setTheme(ch.id);
+  if (ch.id > 1 && !save.seenChap[ch.id]) setTimeout(() => showChapterStory(ch), 350);
   $('bDaily').onclick = () => { sound.select(); if (dDone) { toast(t('dailyDone')); return; } startDaily(); };
   $('bChest').onclick = () => {
     if (chestOpen) { toast(t('dailyDone')); return; }
@@ -303,11 +307,26 @@ function dailyDef() {
   const pool = rescued().length ? rescued() : [0];
   const rescueIdx = pool[Math.floor(r() * pool.length)];
   const grav = ['none', 'none', 'down', 'left', 'up', 'right'][Math.floor(r() * 6)];
-  const def = { rows: 10, cols: 7, types: 12, time: 210, clocks: 2, gravity: grav,
+  let def = { rows: 10, cols: 7, types: 12, time: 210, clocks: 2, gravity: grav,
     ice: region.id === 'ice' ? 6 : Math.floor(r() * 3), stones: region.id === 'rock' ? 4 : 0, cages: r() < 0.4 ? 3 : 0 };
-  return { def, region, rescueIdx, seed };
+  // Mỗi ngày trong tuần một luật: CN kiểu cổ điển, T2–T7 các luật Bàn Địa Hình
+  const rule = DAILY_RULES[new Date().getDay()];
+  if (rule.terrain) def = { rows: 9, cols: 7, types: 11, time: 200, clocks: 1, terrain: rule.terrain, goal: rule.goal, need: rule.need, tutorial: rule.tut, ice: Math.floor(r() * 3) };
+  return { def, region, rescueIdx, seed, rule };
 }
-function startDaily() { const d = dailyDef(); startGame({ li: -1, daily: true, ...d }); }
+const DAILY_RULES = [
+  { id: 'classic' },
+  { id: 'bloom', tut: 'terrain', terrain: { seeds: 18, seedsOut: 4, thorns: 4 }, goal: 'bloom', need: 14 },
+  { id: 'gems', tut: 'gems', terrain: { gems: 10, gemsOut: 2, thorns: 8, holes: 3 }, goal: 'gems', need: 9 },
+  { id: 'ghosts', tut: 'ghost', terrain: { ghosts: 5, gems: 4, thorns: 4, holes: 3 }, goal: 'ghosts', need: 5 },
+  { id: 'keys', tut: 'key', terrain: { keys: 3, keysOut: 1, gates: 4, gems: 4 }, goal: 'keys', need: 4 },
+  { id: 'portal', tut: 'portal', terrain: { portals: 2, gems: 9, thorns: 6 }, goal: 'gems', need: 8 },
+  { id: 'mirror', tut: 'mirror', terrain: { mirrors: 5, arrows: 4, gems: 9, holes: 3 }, goal: 'gems', need: 8 },
+];
+function startDaily() {
+  const d = dailyDef(); startGame({ li: -1, daily: true, ...d });
+  setTimeout(() => toast(t('dailyRule', { rule: t('rule_' + d.rule.id) }), 2400), 500);
+}
 
 // ---------- Phòng thí nghiệm: Bàn địa hình ----------
 function showLab() {
@@ -397,10 +416,13 @@ function startGame(start) {
   game = {
     start, li, def, daily: !!daily, lab: start.lab ?? null, stats: { bloom: 0, gems: 0, ghosts: 0 }, ghostTimer: 0, relax: !!save.relax && !daily, region, board: gen.board, goal: gen.goal, rescueIdx, score: 0,
     time: def.time, timeMax: def.time, sel: null, combo: 0, lastMatch: 0, energy: 0, charges,
-    shuffles: CONFIG.shufflesPerLevel, targeting: null, greyTimer: 0, over: false, paused: false, busy: false,
+    endless: start.endless || null,
+    shuffles: CONFIG.shufflesPerLevel + (start.endless ? start.endless.buffs.shuffle : 0), targeting: null, greyTimer: 0, over: false, paused: false, busy: false,
     total: gen.board.clearableLeft(), cagesTotal: gen.board.cagesLeft(), tutorial: false, tutQueue: [],
     frozen: 0, elapsed: 0, evTimer: 0, evCount: 0, events: daily || (li >= 1 && !def.guide), bossHit: 0,
   };
+  if (start.endless) game.energy = Math.min(90, start.endless.buffs.energy * 30);
+  sound.setTheme(start.endless ? 9 : li >= 0 ? chapterOf(li).id : 1);
   setBg(region.bg);
   show('scrGame');
   scene.buildBoard(game.board);
@@ -411,7 +433,7 @@ function startGame(start) {
   const q = [];
   if (def.tutorial) q.push(def.tutorial);
   if (def.boss && def.boss.id !== 'may') q.push('boss' + def.boss.id);
-  if (game.events && !daily) q.push('events');
+  if (game.events && !daily && !start.endless) q.push('events');
   game.tutQueue = q.filter(k => !save.tut[k]);
   nextTutorial();
 }
@@ -453,6 +475,168 @@ function endGuide(matched) {
   if (matched) { save.tut['guide' + g.li] = true; persist(); }
 }
 
+// ---------- Hành trình vô tận ----------
+const ENDLESS_AFTER = 24;
+const endlessOpen = () => done(ENDLESS_AFTER - 1);
+function endlessPool() {
+  const pool = ['bloom', 'gems', 'thorn', 'ghosts'];
+  if (chapOpen(CHAPTERS[2])) pool.push('keys', 'portal');
+  if (chapOpen(CHAPTERS[3])) pool.push('mirror', 'arrow');
+  return pool;
+}
+function endlessDef(stage, buffs, r) {
+  const rows = Math.min(10, 7 + Math.floor(stage / 3)), cols = Math.min(8, 6 + Math.floor(stage / 4));
+  const types = Math.min(14, 7 + Math.floor(stage * 0.8));
+  const time = Math.max(110, 190 - stage * 6) + buffs.time * 15;
+  const pool = shuffleInPlace(endlessPool(), r).slice(0, Math.min(3, 1 + Math.floor(stage / 4)));
+  const T = { holes: stage > 3 ? 3 : 0 }, k = 1 + stage * 0.08;
+  let goal = 'clear', need = 0;
+  const set = (g, n) => { if (goal === 'clear') { goal = g; need = n; } };
+  for (const x of pool) {
+    if (x === 'bloom') { T.seeds = Math.round(12 * k); T.seedsOut = 3; set('bloom', Math.round(9 * k)); }
+    if (x === 'gems') { T.gems = Math.round(7 * k); T.gemsOut = 2; set('gems', Math.round(6 * k)); }
+    if (x === 'thorn') T.thorns = Math.round(5 * k);
+    if (x === 'ghosts') { T.ghosts = Math.min(6, 2 + Math.floor(stage / 3)); set('ghosts', T.ghosts); }
+    if (x === 'keys') { T.keys = 3; T.gates = 3; set('keys', 3); }
+    if (x === 'portal') T.portals = stage > 6 ? 2 : 1;
+    if (x === 'mirror') T.mirrors = 4 + Math.floor(stage / 5);
+    if (x === 'arrow') T.arrows = 4 + Math.floor(stage / 5);
+  }
+  if (!T.gems && !T.seeds && !T.keys) { T.gems = 6; T.gemsOut = 2; if (goal === 'clear') { goal = 'gems'; need = 5; } }
+  const def = { rows, cols, types, time, terrain: T, goal, need, ice: stage > 5 ? Math.min(4, stage - 5) : 0, cages: stage > 8 && stage % 2 ? 2 : 0 };
+  if (stage % 5 === 0) { def.goal = 'clear'; def.need = 0; def.boss = { id: 'may', every: 11, max: 10 }; def.time += 60; }
+  const tut = { bloom: 'terrain', gems: 'gems', thorn: 'thorn', ghosts: 'ghost', keys: 'key', portal: 'portal', mirror: 'mirror', arrow: 'arrow' };
+  def.tutorial = pool.map(x => tut[x]).find(x => !save.tut[x]);
+  return def;
+}
+function startEndless(run) {
+  const r = makeRng((run.seed + run.stage * 7919) >>> 0);
+  const def = endlessDef(run.stage, run.buffs, r);
+  const pool = rescued().length ? rescued() : [0];
+  const region = REGIONS[run.stage % REGIONS.length];
+  startGame({ li: -1, endless: run, def, region, rescueIdx: pool[Math.floor(r() * pool.length)] });
+}
+const newRun = () => ({ stage: 1, score: 0, seed: (Math.random() * 1e9) >>> 0, buffs: { time: 0, shuffle: 0, energy: 0 } });
+function showEndlessIntro() {
+  const e = save.endless;
+  modal(`${img('bc-loc-xoay', 'bigimg pop')}<h3>${esc(t('endless'))}</h3><p>${esc(t('endlessSub'))}</p>
+    <p class="sub">${esc(t('endlessRecord', { n: e.best || 0, s: (e.bestScore || 0).toLocaleString() }))}</p>
+    <div class="btns"><button class="btn green" id="mGo" type="button">${esc(t('endlessGo'))}</button><button class="btn cream" id="mClose" type="button">${t('back')}</button></div>`, () => {
+    $('mGo').onclick = () => startEndless(newRun());
+    $('mClose').onclick = closeModal;
+  });
+}
+function endlessWin(g) {
+  const run = g.endless; run.score += g.score;
+  const e = save.endless; const rec = run.stage > (e.best || 0);
+  e.best = Math.max(e.best || 0, run.stage); e.bestScore = Math.max(e.bestScore || 0, run.score);
+  addCoins(2 + Math.floor(run.stage / 2));
+  scene.setColorTarget(1); scene.celebrate(g.rescueIdx, k => sound.firework(k)); sound.win(); vibrate(40); renderHud();
+  const buffs = [['time', 'clock'], ['shuffle', 'bc-loc-xoay'], ['energy', 'bc-pha-le']];
+  setTimeout(() => modal(`<h3>${esc(t('endlessCleared', { n: run.stage }))}</h3>
+    <p class="sub">${t('score')}: <b>${run.score.toLocaleString()}</b>${rec ? ` · <b>${esc(t('endlessNew'))}</b>` : ''}</p>
+    <p>${esc(t('endlessPick'))}</p>
+    <div class="buffs">${buffs.map(([k, ic]) => `<button class="buff" data-k="${k}" type="button"><img src="${UI(ic)}" alt=""><b>${esc(t('buff_' + k))}</b><small>${esc(t('buffDesc_' + k))}</small>${run.buffs[k] ? `<i>×${run.buffs[k]}</i>` : ''}</button>`).join('')}</div>
+    <div class="btns"><button class="btn cream" id="mMap" type="button">${t('toMap')}</button></div>`, root => {
+    root.querySelectorAll('.buff').forEach(b => b.onclick = () => { sound.select(); run.buffs[b.dataset.k]++; run.stage++; startEndless(run); });
+    $('mMap').onclick = showMap;
+  }), 1300);
+}
+function endlessLose(g) {
+  const run = g.endless, e = save.endless, reached = run.stage - 1;
+  run.score += Math.floor(g.score / 2);
+  e.bestScore = Math.max(e.bestScore || 0, run.score); persist();
+  setTimeout(() => modal(`${face(g.rescueIdx, 'face bigface')}<h3>${esc(t('endlessOver'))}</h3>
+    <p>${esc(t('endlessResult', { n: reached, s: run.score.toLocaleString() }))}</p>
+    <p class="sub">${esc(t('endlessRecord', { n: e.best || 0, s: (e.bestScore || 0).toLocaleString() }))}</p>
+    <div class="btns"><button class="btn green" id="mRetry" type="button">${esc(t('endlessAgain'))}</button>
+    <button class="btn cream" id="mMap" type="button">${t('toMap')}</button></div>`, () => {
+    $('mRetry').onclick = () => startEndless(newRun());
+    $('mMap').onclick = showMap;
+  }), 600);
+}
+
+// ---------- Chuyện mở chương ----------
+function showChapterStory(ch) {
+  save.seenChap[ch.id] = true; persist(); sound.free();
+  modal(`${img(ch.badge, 'bigimg pop')}<p class="sub">${esc(t('chapter', { n: ch.id }))}</p><h3>${esc(nm(ch.name))}</h3><p>${esc(t('story_ch' + ch.id))}</p>
+    <div class="btns"><button class="btn green" id="mOk" type="button">${esc(t('enterRegion'))}</button></div>`, () => { $('mOk').onclick = closeModal; });
+}
+
+// ---------- Sao lưu / khôi phục tiến độ ----------
+const b64u = bytes => { let s = ''; for (const x of bytes) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = str => { const s = atob(str.replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, c => c.charCodeAt(0)); };
+async function pipe(bytes, stream) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
+async function makeBackup() {
+  const raw = new TextEncoder().encode(JSON.stringify(save));
+  if (typeof CompressionStream !== 'undefined') return 'NT2.' + b64u(await pipe(raw, new CompressionStream('deflate-raw')));
+  return 'NT1.' + b64u(raw);
+}
+async function readBackup(code) {
+  const c = (code || '').replace(/\s+/g, '');
+  const m = /^NT([12])\.([A-Za-z0-9_-]+)$/.exec(c); if (!m) throw new Error('format');
+  let bytes = unb64u(m[2]);
+  if (m[1] === '2') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'));
+  const data = JSON.parse(new TextDecoder().decode(bytes));
+  if (!data || !Array.isArray(data.stars)) throw new Error('data');
+  return data;
+}
+const starSum = d => (d.stars || []).reduce((a, b) => a + (b || 0), 0);
+function backupNudge(first) {
+  if (!first || game.daily) return '';
+  const n = save.stars.filter(x => x > 0).length;
+  return n >= 10 && n % 10 === 0 && Date.now() - (save.backupAt || 0) > 3 * 864e5 ? `<p class="sub">💾 ${esc(t('backupNudge'))}</p>` : '';
+}
+async function showBackup(back) {
+  const code = await makeBackup();
+  save.backupAt = Date.now(); persist();
+  const app = window.NTApp;
+  modal(`<h3>${esc(t('backupTitle'))}</h3><p class="sub">${esc(t('backupSub'))}</p>
+    <textarea class="codebox" id="bCode" readonly rows="5">${esc(code)}</textarea>
+    <p class="sub">${esc(t('backupInfo', { n: starSum(save), c: code.length }))}</p>
+    <div class="btns"><button class="btn green" id="bShare" type="button">${esc(t('backupShare'))}</button>
+    <button class="btn cream" id="bCopy" type="button">${esc(t('backupCopy'))}</button>
+    <button class="btn cream" id="bBack" type="button">${t('back')}</button></div>`, () => {
+    const ta = $('bCode');
+    $('bCopy').onclick = async () => {
+      let ok = false;
+      try { if (app && app.copy) { app.copy(code); ok = true; } else { await navigator.clipboard.writeText(code); ok = true; } } catch (e) { /* tự chọn chữ */ }
+      if (!ok) { ta.focus(); ta.select(); }
+      toast(ok ? t('backupCopied') : t('backupSelect'));
+    };
+    $('bShare').onclick = async () => {
+      const name = `noi-thu-3d-sao-luu-${dayKey()}.txt`;
+      try {
+        if (app && app.share) { app.share(code); return; }
+        if (navigator.share) { await navigator.share({ title: name, text: code }); return; }
+      } catch (e) { return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([code], { type: 'text/plain' })); a.download = name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    };
+    $('bBack').onclick = back || closeModal;
+  });
+}
+function showRestore(back) {
+  modal(`<h3>${esc(t('restoreTitle'))}</h3><p class="sub">${esc(t('restoreSub'))}</p>
+    <textarea class="codebox" id="rCode" rows="5" placeholder="NT2..."></textarea>
+    <div class="btns"><button class="btn green" id="rGo" type="button">${esc(t('restoreGo'))}</button>
+    <button class="btn cream" id="rBack" type="button">${t('back')}</button></div>`, () => {
+    $('rBack').onclick = back || closeModal;
+    $('rGo').onclick = async () => {
+      let data;
+      try { data = await readBackup($('rCode').value); } catch (e) { sound.wrong(); toast(t('restoreBad'), 2600); return; }
+      modal(`<h3>${esc(t('restoreTitle'))}</h3><p>${esc(t('restoreConfirm', { a: starSum(save), b: starSum(data) }))}</p>
+        <div class="btns"><button class="btn green" id="rYes" type="button">${esc(t('restoreGo'))}</button><button class="btn cream" id="rNo" type="button">${t('cancel')}</button></div>`, () => {
+        $('rNo').onclick = back || closeModal;
+        $('rYes').onclick = () => {
+          try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ...data, backupAt: Date.now() })); } catch (e) { toast(t('restoreBad')); return; }
+          toast(t('restoreDone')); setTimeout(() => location.reload(), 700);
+        };
+      });
+    };
+  });
+}
+
 // Sổ tay luật chơi
 function showRulebook(back) {
   const rules = [['terrain', 'dh-hoa'], ['gems', 'bc-pha-le'], ['thorn', 'dh-gai'], ['ghost', 'dh-gio'], ['key', 'dh-chia-khoa'], ['portal', 'e:🌀'], ['mirror', 'e:🪞'], ['arrow', 'e:⬆️'], ['ice', 'ice'], ['stone', 'rock'], ['cage', 'cage'], ['clock', 'clock'], ['boss', 'trum-may']];
@@ -477,7 +661,7 @@ function goalDone() {
 
 function renderHud() {
   const g = game;
-  $('lvChip').innerHTML = g.lab != null ? `${img('bc-pha-le', 'ico')}${esc(t('lab'))} ${g.lab + 1}` : g.daily ? `${img('lich-ngay', 'ico')}${esc(t('daily'))}` : `${face(g.rescueIdx)}${t('level')} ${g.li + 1}`;
+  $('lvChip').innerHTML = g.endless ? `${img('bc-loc-xoay', 'ico')}${esc(t('endlessStage', { n: g.endless.stage }))}` : g.lab != null ? `${img('bc-pha-le', 'ico')}${esc(t('lab'))} ${g.lab + 1}` : g.daily ? `${img('lich-ngay', 'ico')}${esc(t('daily'))}` : `${face(g.rescueIdx)}${t('level')} ${g.li + 1}`;
   $('scoreChip').textContent = g.score.toLocaleString(getLang() === 'vi' ? 'vi-VN' : 'en-US');
   $('timeTxt').textContent = g.relax ? t('relaxOn') : fmt(g.time);
   $('timer').classList.toggle('relax', !!g.relax);
@@ -657,6 +841,38 @@ function checkDeadlock() {
   g.busy = true;
   setTimeout(() => { if (game !== g || g.over) return; toast(t('noMoves')); doShuffle(); g.busy = false; }, 600);
 }
+// Gợi ý biết giải thích: bàn địa hình chọn cặp có lợi nhất, kèm lý do ngắn
+function bestHint() {
+  const b = game.board;
+  if (!b.terrain) return b.findMove();
+  const ts = b.tiles().filter(t => b.selectable(t)); let best = null, bv = -1;
+  for (const a of ts) for (const o of ts) {
+    if (a === o || a.type !== o.type) continue;
+    const p = b.findPath(a, o); if (!p) continue;
+    const v = b.pathValue(b.pathCells(p)) + (p.some(q => q[2]) ? 0.5 : 0);
+    if (v > bv) { bv = v; best = { a, b: o, path: p }; }
+  }
+  return best || b.findMove();
+}
+function hintReason(m) {
+  const b = game.board, parts = [];
+  if (b.terrain) {
+    let gem = 0, seed = 0, key = 0, gh = 0, mir = 0;
+    for (const [r, c] of b.pathCells(m.path)) {
+      const k = b.groundAt(r, c) || ''; if (k === 'gem') gem++; else if (k === 'seed') seed++; else if (k === 'key') key++; else if (k.startsWith('mirror')) mir++;
+      if (b.ghosts.some(x => x.r === r && x.c === c)) gh++;
+    }
+    if (key) parts.push(t('hint_key')); if (gem) parts.push(t('hint_gem', { n: gem })); if (seed) parts.push(t('hint_seed', { n: seed }));
+    if (gh) parts.push(t('hint_ghost', { n: gh })); if (m.path.some(q => q[2])) parts.push(t('hint_portal')); if (mir) parts.push(t('hint_mirror'));
+  }
+  const near = (x, f) => DIRS4.some(([dr, dc]) => { const n = b.g[x.r + dr] && b.g[x.r + dr][x.c + dc]; return n && f(n); });
+  if (near(m.a, n => n.cage) || near(m.b, n => n.cage)) parts.push(t('hint_cage'));
+  if (near(m.a, n => n.grey) || near(m.b, n => n.grey)) parts.push(t('hint_grey'));
+  if (m.a.clock || m.b.clock) parts.push(t('hint_clock'));
+  return parts.length ? t('hintWhy', { why: parts.join(', ') }) : t('hint_plain');
+}
+const DIRS4 = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
 function doShuffle() {
   const { released } = game.board.shuffle(rand);
   scene.resetTypes(game.board); scene.syncFlags(game.board);
@@ -667,8 +883,10 @@ function doShuffle() {
 function useSkill(k) {
   const g = game; if (!canAct() || g.busy || g.charges[k] <= 0) return;
   if (k === 'hint') {
-    const m = g.board.findMove(); if (!m) return;
+    const m = bestHint(); if (!m) return;
     g.charges.hint--; scene.setHint([m.a, m.b]); sound.skill(); fxPop(CONFIG.skillArt.hint);
+    if (g.board.terrain) scene.showPreview([{ path: m.path, rich: true }]);
+    toast(hintReason(m), 3200);
   }
   if (k === 'time') {
     g.charges.time--; g.time += CONFIG.skills.time.seconds; g.timeMax = Math.max(g.timeMax, g.time); sound.skill(); fxPop(CONFIG.skillArt.time);
@@ -812,6 +1030,7 @@ function win() {
   const bonus = g.relax ? 0 : Math.ceil(g.time) * 5; g.score += bonus;
   const stars = starsFor(g);
   if (g.lab != null) { winLab(g, stars); return; }
+  if (g.endless) { endlessWin(g); return; }
   let first = false, coins = 0, unlock = null;
   if (g.daily) {
     const k = dayKey(); first = !(save.daily[k] > 0);
@@ -847,7 +1066,7 @@ function win() {
       ${story ? `<p>${esc(story)}</p>` : ''}
       <p class="sub">${t('score')}: <b>${g.score.toLocaleString()}</b>${g.daily ? '' : ` · ${t('best')}: ${(save.best[g.li] || 0).toLocaleString()}`}</p>
       <p class="coinline">${coinIco()}<b>${esc(t('coinsGot', { n: coins }))}</b></p>
-      ${unlockHtml}${regionHtml}${chapUnlockHtml}
+      ${unlockHtml}${regionHtml}${chapUnlockHtml}${backupNudge(first)}
       <div class="btns">
         ${chest ? `<button class="btn" id="mChest" type="button">${img('ruong-dong', 'ico')}${esc(t('openChest'))}</button>` : ''}
         ${!hasNext || chest ? '' : `<button class="btn green" id="mNext" type="button">${t('next')}</button>`}
@@ -867,6 +1086,7 @@ function lose(reason) {
   const g = game; if (g.over) return;
   g.over = true; deselect(); sound.lose(); vibrate([30, 40, 30]);
   renderHud();
+  if (g.endless) { endlessLose(g, reason); return; }
   setTimeout(() => modal(`${face(g.rescueIdx, 'face bigface')}
     <h3>${esc(reason === 'grey' ? t('loseGrey') : t('loseTime'))}</h3><p class="sub">${esc(t('loseSub'))}</p>
     <div class="btns"><button class="btn green" id="mRetry" type="button">${t('retry')}</button>
@@ -878,7 +1098,7 @@ function lose(reason) {
 function pauseGame() {
   const g = game; if (!g || g.over || g.paused) return;
   g.paused = true; sound.select();
-  modal(`<h3>${t('pause')}</h3><p class="sub">${g.lab != null ? esc(t('lab')) + ' ' + (g.lab + 1) : g.daily ? esc(t('daily')) : `${t('level')} ${g.li + 1}`} · ${t('score')} ${g.score} · ${fmt(g.time)}</p>
+  modal(`<h3>${t('pause')}</h3><p class="sub">${g.endless ? esc(t('endlessStage', { n: g.endless.stage })) : g.lab != null ? esc(t('lab')) + ' ' + (g.lab + 1) : g.daily ? esc(t('daily')) : `${t('level')} ${g.li + 1}`} · ${t('score')} ${g.score} · ${fmt(g.time)}</p>
     <div class="btns"><button class="btn green" id="mResume" type="button">${t('resume')}</button>
     <button class="btn cream" id="mRestart" type="button">${t('restart')}</button>
     <button class="btn cream" id="mSet" type="button">${t('settings')}</button>
@@ -1031,6 +1251,8 @@ function showSettings(onClose) {
     <div class="setrow"><span>${t('relax')}<small class="sub" style="display:block;font-weight:600">${t('relaxSub')}</small></span>${onOff('sRelax', !!save.relax)}</div>
     <div class="setrow">${t('quality')}${seg('sQ', [['auto', t('qAuto')], ['low', t('qLow')], ['high', t('qHigh')]], save.quality)}</div>
     <div class="btns">
+      <button class="btn cream" id="sBackup" type="button">💾 ${esc(t('backupTitle'))}</button>
+      <button class="btn cream" id="sRestore" type="button">${esc(t('restoreTitle'))}</button>
       <button class="btn cream" id="sStory" type="button">${t('replayStory')}</button>
       <button class="btn cream danger" id="sReset" type="button">${t('resetProgress')}</button>
       <button class="btn green" id="sClose" type="button">${t('ok')}</button>
@@ -1045,12 +1267,14 @@ function showSettings(onClose) {
     bindSeg('sVib', v => { save.vib = v; persist(); });
     bindSeg('sRelax', v => { save.relax = v; persist(); if (game) { game.relax = v && !game.daily; renderHud(); } });
     bindSeg('sQ', v => { save.quality = v; persist(); scene.setQuality(resolveQuality()); });
+    $('sBackup').onclick = () => showBackup(() => showSettings(onClose));
+    $('sRestore').onclick = () => showRestore(() => showSettings(onClose));
     $('sStory').onclick = () => { closeModal(); showStory(() => (game ? (game.paused = false, show('scrGame')) : showTitle())); };
     $('sReset').onclick = () => modal(`<h3>${t('resetProgress')}</h3><p>${t('resetConfirm')}</p><div class="btns">
         <button class="btn cream danger" id="rYes" type="button">${t('resetYes')}</button>
         <button class="btn green" id="rNo" type="button">${t('cancel')}</button></div>`, () => {
       $('rYes').onclick = () => {
-        Object.assign(save, { stars: [], best: [], tut: {}, story: false, coins: 0, hearts: 0, deco: {}, fed: '', streak: 0, daily: {}, chestDay: '', strayDay: '', seenRegion: {}, lab: {} });
+        Object.assign(save, { stars: [], best: [], tut: {}, story: false, coins: 0, hearts: 0, deco: {}, fed: '', streak: 0, daily: {}, chestDay: '', strayDay: '', seenRegion: {}, lab: {}, seenChap: {}, endless: { best: 0, bestScore: 0 }, chap: 1 });
         persist(); toast(t('resetDone')); showTitle();
       };
       $('rNo').onclick = () => showSettings(onClose);
@@ -1103,7 +1327,7 @@ window.__appBack = () => {
 
 // ---------- công cụ kiểm thử tự động (chỉ khi mở với #test) ----------
 if (isTest) {
-  window.__nt = {
+  window.__nt = { scene: () => scene,
     game: () => game,
     lab: i => startLab(i), chap: c => { save.chap = c; showMap(); }, guide: () => game && game.guide, cellXY: (r, c) => scene.project(r, c),
     state: () => game && { li: game.li, over: game.over, left: game.board.clearableLeft(), score: game.score, time: game.time, goal: game.goal.kind, screen, daily: game.daily },
@@ -1114,7 +1338,7 @@ if (isTest) {
       const ca = scene.project(m.a.r, m.a.c), cb = scene.project(m.b.r, m.b.c);
       return { a: ca, b: cb };
     },
-    start: li => startLevel(li), daily: () => startDaily(), map: () => showMap(), zoo: () => showZoo(), save: () => save,
+    start: li => startLevel(li), settings: () => showSettings(), daily: () => startDaily(), endless: st => startEndless({ ...newRun(), stage: st || 1, seed: 5 }), backup: () => makeBackup(), restoreCode: c => readBackup(c), map: () => showMap(), zoo: () => showZoo(), save: () => save,
     event: kind => fireEvent(kind), boss: () => bossAttack(), skill: k => { game.charges[k] = 3; useSkill(k); }, tap: (r, c) => onTap(r, c),
     unlockAll: () => { LEVELS.forEach((_, i) => { save.stars[i] = save.stars[i] || 1; }); persist(); },
     give: n => addCoins(n), memory: () => showMemory({ li: 4 }),

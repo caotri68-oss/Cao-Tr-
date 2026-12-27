@@ -3,6 +3,14 @@
 
 const PENTA = [0, 2, 4, 7, 9];
 const CHORDS = [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]]; // C, Am, F, G
+// Nhạc riêng từng chương: hợp âm, nhịp, kiểu tiếng
+const THEMES = {
+  1: { chords: CHORDS, beat: 0.42, lead: 'triangle', up: 0 },
+  2: { chords: [[2, 5, 9], [7, 11, 14], [0, 4, 7], [5, 9, 12]], beat: 0.38, lead: 'sine', up: 12 },      // vườn: sáng, cao
+  3: { chords: [[9, 12, 16], [5, 9, 12], [0, 4, 7], [7, 11, 14]], beat: 0.36, lead: 'square', up: 0, vol: 0.016 }, // cổng: phiêu lưu
+  4: { chords: [[0, 4, 11], [5, 9, 16], [9, 12, 19], [7, 11, 14]], beat: 0.5, lead: 'sine', up: 12, echo: true },   // gương: mơ màng
+  9: { chords: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], beat: 0.31, lead: 'triangle', up: 0 },  // vô tận: nhanh
+};
 const BASE = 261.63;
 const hz = semi => BASE * Math.pow(2, semi / 12);
 
@@ -88,20 +96,26 @@ export class Sound {
     this.musicOn = on;
     if (on) this.startMusic(); else this.stopMusic();
   }
+  setTheme(k) {
+    if (!THEMES[k] || this.theme === k) return;
+    this.theme = k; this.chord = 0; this.step = 0;
+    if (this.timer) { clearInterval(this.timer); this.timer = null; this.startMusic(); }
+  }
   startMusic() {
     if (!this.ctx || this.timer) return;
     this.musicGain.gain.setTargetAtTime(0.55, this.ctx.currentTime, 1.5);
-    const beat = 0.42;
+    const th = THEMES[this.theme] || THEMES[1], beat = th.beat, C = th.chords;
     this.timer = setInterval(() => {
-      const ch = CHORDS[this.chord];
+      const ch = C[this.chord % C.length];
       const s = this.step % 8;
       if (s === 0) ch.forEach(n => this.tone(hz(n - 12), beat * 7.5, { type: 'sine', vol: 0.035, attack: 0.4, dest: this.musicGain }));
       if (s % 2 === 0 || Math.random() < 0.3) {
-        const n = ch[(s / 2 | 0) % 3] + (Math.random() < 0.3 ? 12 : 0);
-        this.tone(hz(n), beat * 1.6, { type: 'triangle', vol: 0.03, dest: this.musicGain });
+        const n = ch[(s / 2 | 0) % 3] + th.up + (Math.random() < 0.3 ? 12 : 0);
+        this.tone(hz(n), beat * 1.6, { type: th.lead, vol: th.vol || 0.03, dest: this.musicGain });
+        if (th.echo) this.tone(hz(n + 12), beat * 1.2, { type: 'sine', vol: 0.012, when: beat * 0.5, dest: this.musicGain });
       }
       this.step++;
-      if (this.step % 8 === 0) this.chord = (this.chord + 1) % CHORDS.length;
+      if (this.step % 8 === 0) this.chord = (this.chord + 1) % C.length;
     }, beat * 1000);
   }
   stopMusic() {

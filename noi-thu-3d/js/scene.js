@@ -823,7 +823,8 @@ export class Scene3D {
   }
   makeDevice(kind) {
     const g = new THREE.Group();
-    const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.45, ...o });
+    if (!this.devMats) this.devMats = new Map();
+    const M = (color, o = {}) => { const k = color + JSON.stringify(o); if (!this.devMats.has(k)) this.devMats.set(k, new THREE.MeshStandardMaterial({ color, roughness: 0.45, ...o })); return this.devMats.get(k); };
     if (kind.startsWith('portal')) {
       const col = { portalA: '#3fa9ff', portalB: '#ff9a2e', portalC: '#3fdc7c', portalD: '#ff5fb3' }[kind];
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.07, 10, 28), M(col, { emissive: col, emissiveIntensity: 0.7 }));

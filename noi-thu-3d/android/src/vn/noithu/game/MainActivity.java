@@ -1,6 +1,11 @@
 package vn.noithu.game;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.webkit.JavascriptInterface;
 import android.content.res.AssetManager;
 import android.graphics.Color;
 import android.os.Build;
@@ -56,11 +61,41 @@ public class MainActivity extends Activity {
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new LocalClient(getAssets()));
+        web.addJavascriptInterface(new Bridge(this), "NTApp");
         setContentView(web);
         hideBars();
 
         if (state != null) web.restoreState(state);
         else { web.clearCache(true); web.loadUrl(START); }
+    }
+
+    /** Cầu nối cho nút sao lưu: chia sẻ mã sang app khác (Drive, Zalo...) và chép vào bộ nhớ tạm. */
+    static class Bridge {
+        final Activity act;
+        Bridge(Activity a) { act = a; }
+        @JavascriptInterface
+        public void share(String text) { act.runOnUiThread(new ShareTask(act, text)); }
+        @JavascriptInterface
+        public void copy(String text) { act.runOnUiThread(new CopyTask(act, text)); }
+    }
+    static class ShareTask implements Runnable {
+        final Activity act; final String text;
+        ShareTask(Activity a, String t) { act = a; text = t; }
+        public void run() {
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType("text/plain");
+            i.putExtra(Intent.EXTRA_SUBJECT, "Noi Thu 3D - ma sao luu");
+            i.putExtra(Intent.EXTRA_TEXT, text);
+            act.startActivity(Intent.createChooser(i, "Luu ma sao luu"));
+        }
+    }
+    static class CopyTask implements Runnable {
+        final Activity act; final String text;
+        CopyTask(Activity a, String t) { act = a; text = t; }
+        public void run() {
+            ClipboardManager cm = (ClipboardManager) act.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Noi Thu 3D", text));
+        }
     }
 
     private void hideBars() {
