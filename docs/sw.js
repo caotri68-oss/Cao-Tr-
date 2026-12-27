@@ -1,5 +1,5 @@
 // Đổi số phiên bản mỗi khi sửa file của app (và đổi APP_VER trong index.html cho khớp).
-const VER='tpcn-v3-0';
+const VER='tpcn-v3-1';
 const SHELL=['./','index.html','kb.js','tu-dien.js','so-do.js','data/khung.json','manifest.webmanifest','icon-192.png','icon-512.png','img/n-today.svg','img/n-shelf.webp','img/n-know.webp','img/n-fam.webp'];
 
 self.addEventListener('install',e=>{

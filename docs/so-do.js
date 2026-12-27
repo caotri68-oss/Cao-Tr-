@@ -64,7 +64,22 @@ const R={
  'C|Zn':[0,'Uống từ 500 đến 2000 mg vitamin C cùng 25 mg kẽm, hấp thu kẽm không thay đổi.','Uống chung hay riêng đều được.',DO+'10.1093/ajcn/32.12.2495'],
  'D|Fe':[0,'Gộp 14 thử nghiệm, uống vitamin D không làm thay đổi lượng máu (hemoglobin) và sắt dự trữ (ferritin).','Dùng chung được. Hai món thường khác buổi: sắt lúc đói, vitamin D trong bữa ăn.',DO+'10.1186/s12937-020-0526-3'],
  'D|Zn':[0,'Chưa thấy nghiên cứu báo hai chất kháng nhau. Một thử nghiệm trên 51 phụ nữ còn thấy kẽm giúp vitamin D trong máu tăng nhẹ.','Dùng chung được.',DO+'10.1016/j.jtemb.2021.126730'],
- 'E|Om':[0,'Một nghiên cứu ở phụ nữ mang thai: 650 mg DHA và EPA một ngày không làm thay đổi vitamin E trong máu.','Dùng chung được, uống trong bữa ăn.',DO+'10.1080/10715760500539147']};
+ 'E|Om':[0,'Một nghiên cứu ở phụ nữ mang thai: 650 mg DHA và EPA một ngày không làm thay đổi vitamin E trong máu.','Dùng chung được, uống trong bữa ăn.',DO+'10.1080/10715760500539147'],
+ 'Cu|Mg':[2,'Một nghiên cứu ở người thấy bổ sung magie làm cơ thể mất đồng qua phân nhiều hơn.','Uống khác buổi: đồng bữa trưa, magie buổi tối.',DO+'10.1007/978-1-4613-0537-8_4'],
+ 'K|Mg':[2,'Magie oxit làm hỏng vitamin K2 (MK-7) khi trộn chung trong một sản phẩm và để lâu. Đây là thử nghiệm bảo quản, không phải thử trên người.','Tránh viên trộn sẵn K2 với magie oxit. Nghiên cứu chưa thử việc uống hai viên riêng.',DO+'10.3390/molecules24050829',['Theo kho kiến thức của app','Vitamin D3, K2 và magie được ghi là kết hợp tốt cho canxi và xương.','']],
+ 'Ca|Cu':[0,'120 phụ nữ theo dõi 2 năm: nhóm uống thêm 1500 mg canxi một ngày có đồng trong máu không đổi.','Uống chung bữa trưa được.',PM+'2603586/',['Theo kho kiến thức của app','Kho khuyên uống canxi xa các khoáng khác. Muốn chắc hơn thì uống đồng cách canxi khoảng 2 giờ.','']],
+ 'C|Ca':[0,'Ở người khoẻ, 1 g vitamin C không làm thay đổi hấp thu canxi.','Dùng chung được.',PM+'3583599/',['Vitamin C liều cao','Nam giới uống viên vitamin C từ 1000 mg một ngày có liên quan tới sỏi thận nhiều hơn. Ở nữ thì không thấy.',DO+'10.1053/j.ajkd.2015.09.005']],
+ 'Ca|E':[0,'Trẻ em uống nước cam có cả canxi và vitamin E trong 12 tuần: vitamin E trong máu vẫn tăng.','Dùng chung được, uống trong bữa ăn.',DO+'10.1016/j.jand.2013.07.027'],
+ 'D|E':[0,'Một thử nghiệm trên 45 người viêm da cơ địa: dùng cả hai thì đỡ nhiều hơn dùng một thứ.','Dùng chung được, uống trong bữa có chất béo.',DO+'10.3109/09546630903578566',['Trên tế bào ruột','Trong phòng thí nghiệm, vitamin D, E và K có tranh nhau hấp thu. Chưa thấy điều này ở người.',DO+'10.1016/j.foodchem.2014.09.021']],
+ 'E|Fe':[0,'Trẻ nhỏ thiếu sắt uống thêm vitamin E trong 8 tuần: sắt dự trữ (ferritin) không kém đi.','Dùng chung được. Hai món thường khác buổi: sắt lúc đói, vitamin E trong bữa ăn.',DO+'10.1097/MPG.0000000000001154'],
+ 'E|Mg':[0,'Gộp 4 thử nghiệm uống chung: đường và mỡ máu giảm nhẹ. Các thử nghiệm này không đo hấp thu.','Dùng chung được.',DO+'10.1016/j.clnesp.2020.10.021'],
+ 'D|Om':[0,'Thử nghiệm lớn cho uống cả vitamin D3 và omega-3: vitamin D trong máu vẫn tăng bình thường.','Dùng chung được, uống trong bữa ăn.',DO+'10.1016/j.cct.2019.105854'],
+ 'K|Om':[0,'Chưa thấy cản nhau ở người, nhưng cũng chưa có nghiên cứu đo thẳng vitamin K. Ở chuột, dầu cá liều cao làm giảm yếu tố đông máu cần vitamin K.','Dùng chung được, uống trong bữa ăn.',DO+'10.1016/s0764-4469(98)80306-5',['Về chảy máu','Gộp thử nghiệm trên hơn 120.000 người: omega-3 không làm tăng chảy máu, trừ EPA tinh khiết liều cao tăng nhẹ.',DO+'10.1161/JAHA.123.032390']],
+ 'Ca|Om':[0,'Thử nghiệm nhỏ trên 65 phụ nữ lớn tuổi dùng canxi cùng dầu trộn EPA và GLA: mật độ xương tốt hơn nhóm giả dược. Bằng chứng còn yếu.','Dùng chung bữa được.',DO+'10.1007/BF03339885'],
+ 'Fe|Om':[0,'Trẻ thiếu sắt dùng cả hai: omega-3 làm bớt phần ốm đường hô hấp do sắt. Chưa thấy cản hấp thu.','Dùng chung được. Hai món thường khác buổi: sắt lúc đói, omega-3 trong bữa ăn.',DO+'10.3945/ajcn.113.081208',['Khi trẻ thiếu máu','Trẻ thiếu máu chỉ uống omega-3 mà không có sắt thì trí nhớ kém đi trong một nghiên cứu.',DO+'10.3945/ajcn.112.041004']],
+ 'Om|Zn':[0,'60 trẻ bị hen: dùng chung omega-3, kẽm và vitamin C tốt hơn dùng từng món. Nghiên cứu không đo hấp thu.','Dùng chung được.',DO+'10.1111/j.1651-2227.2008.01213.x'],
+ 'C|Om':[0,'60 trẻ bị hen: dùng chung omega-3, vitamin C và kẽm tốt hơn dùng từng món. Nghiên cứu không đo hấp thu.','Dùng chung được.',DO+'10.1111/j.1651-2227.2008.01213.x'],
+ 'Mg|Om':[0,'Ở người đau xơ cơ uống omega-3 trong 8 tuần, tác giả ghi nhận magie trong máu tăng. Bằng chứng còn yếu.','Dùng chung được.',DO+'10.2174/0115733971314334240930043717']};
 /* Loại quan hệ: biểu tượng, tên, màu, tiêu đề lý do, tiêu đề cách làm, chú thích */
 const T={khang:['⇄','kháng','k3','Vì sao kháng','Cách xử lý','vẫn dùng được, nhưng phải uống tách ra'],y:['i','để ý','k2','Vì sao cần để ý','Cách xử lý','chỉ thành vấn đề khi uống liều cao, hoặc chưa rõ ràng'],h:['+','hỗ trợ','k1','Vì sao hỗ trợ','Cách uống chung','món này giúp món kia'],ok:['–','không kháng','k5','Đã tra được gì','Cách uống chung','đã tra, chưa thấy cản nhau'],no:['?','chưa tra','k0','','','chưa có dữ liệu, không phải là an toàn']},OR=Object.keys(T);
 const LV_=['ok','h','y','khang'];
@@ -124,7 +139,7 @@ function tell(a,b){
   const ks=[a,b].filter(at);
   return`<div class="tagk">${K(t)}${cap(T[t][1])}</div>`+(r?`<h4>${T[t][3]}</h4><p>${r[1]}</p><h4>${T[t][4]}</h4><p>${how}</p>${r[4]?`<h4>${r[4][0]}</h4><p>${r[4][1]}</p>`:''}`:'<p style="margin-top:8px">App chưa có dữ liệu cho cặp này, nên chưa biết có kháng hay không.</p>')+
    `<h4>Thời gian uống từng món</h4>${time(a)}${time(b)}`+
-   `<div class="src">Nguồn: ${[r&&(r[3]?link(r[3],'tương tác'):'kho kiến thức của app'),r&&r[4]&&link(r[4][2],low(r[4][0]).replace(/^./,c=>c.toLowerCase())),...ks.filter(x=>one(at(x))).map(x=>link(P[at(x).ing[x]][6],nml(x)))].filter(Boolean).join(', ')||'chưa có'}</div>`}
+   `<div class="src">Nguồn: ${[r&&(r[3]?link(r[3],'tương tác'):'kho kiến thức của app'),r&&r[4]&&(r[4][2]?link(r[4][2],low(r[4][0]).replace(/^./,c=>c.toLowerCase())):'kho kiến thức của app'),...ks.filter(x=>one(at(x))).map(x=>link(P[at(x).ing[x]][6],nml(x)))].filter(Boolean).join(', ')||'chưa có'}</div>`}
 
 /* ---------- Bậc thang ---------- */
 function grid(){

@@ -547,7 +547,7 @@ function render(){
   if(!READY){view('Sổ TPCN','',LOADERR?`<div class="note"><b>Chưa đọc được dữ liệu trên máy này.</b><div>App chưa ghi gì, nên dữ liệu cũ không bị đụng tới. Lý do: ${esc(LOADERR)}.</div><div class="row"><button class="btn pri" onclick="start()">Thử lại</button></div></div>`:'<div class="empty">Đang mở sổ…</div>');return}
   ({today:SD.page,shelf:vShelf,add:vAdd,know:vKnow,fam:vFam,set:vSet})[tab]();
 }
-const APP_VER='tpcn-v3-0';
+const APP_VER='tpcn-v3-1';
 let newVer='';
 const updBanner=()=>newVer?`<div class="note" style="margin-bottom:12px;border-color:var(--pri);background:var(--pri2);color:var(--pri)"><b>Có bản mới của app.</b> <button class="btn sm pri" onclick="forceUpdate()">Cập nhật ngay</button></div>`:'';
 function view(title,sub_,html){$('#ttl').textContent=title;$('#sub').textContent=sub_||'';$('#sub').className='sub';$('#view').innerHTML=updBanner()+html}
