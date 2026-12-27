@@ -1,7 +1,7 @@
 // Điều khiển game: màn hình, luật thời gian, điểm, kỹ năng, biến cố, trùm, phần thưởng, Vườn Thú, lưu tiến trình.
 import { CONFIG, animalIndex } from './config.js';
 import { LEVELS, REGIONS, regionOf, BOSSES, LAB, CHAPTERS, chapterOf } from './levels.js';
-import { generateLevel, makeRng, shuffleInPlace } from './model.js';
+import { generateLevel, makeRng, shuffleInPlace, solvable } from './model.js';
 import { t, setLang, getLang, detectLang, ANIMAL_STORY } from './i18n.js';
 import { Sound } from './audio.js';
 
@@ -24,7 +24,7 @@ const heartIco = () => img('tim', 'ico');
 // ---------- lưu trữ ----------
 const save = (() => {
   const def = { lang: detectLang(), sfx: true, music: true, vib: true, quality: 'auto', stars: [], best: [], story: false, tut: {},
-    coins: 0, hearts: 0, deco: {}, fed: '', streak: 0, daily: {}, chestDay: '', strayDay: '', seenRegion: {}, lab: {}, seenChap: {}, endless: { best: 0, bestScore: 0 }, backupAt: 0, chap: 1 };
+    coins: 0, hearts: 0, deco: {}, fed: '', streak: 0, daily: {}, chestDay: '', strayDay: '', seenRegion: {}, lab: {}, seenChap: {}, endless: { best: 0, bestScore: 0 }, backupAt: 0, chap: 1, custom: [], duelWins: [0, 0] };
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s ? { ...def, ...s } : def; } catch (e) { return def; }
 })();
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* trình duyệt chặn lưu */ } };
@@ -75,7 +75,7 @@ function fxPop(name) {
 // Băng rôn biến cố: hình + chữ dưới thanh trên cùng
 function eventBanner(name, text) {
   const el = $('evban');
-  el.innerHTML = `${img(name)}<span>${esc(text)}</span>`;
+  el.innerHTML = `${name ? img(name) : ''}<span>${esc(text)}</span>`;
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
   clearTimeout(eventBanner.t); eventBanner.t = setTimeout(() => el.classList.remove('on'), 2600);
 }
@@ -199,6 +199,7 @@ function showStory(then) {
 
 // ---------- bản đồ 3 khu ----------
 function showMap() {
+  document.body.classList.remove('duel1', 'duel2');
   game = null; closeModal(); stopZoo(); show('scrMap');
   const cur = currentLevel(), reg = regionOf(cur), today = dayKey();
   setBg(reg.bg);
@@ -213,9 +214,9 @@ function showMap() {
   const dDone = save.daily[today] > 0, chestOpen = save.chestDay === today;
   $('mapTools').innerHTML = `<button class="tool ${dDone ? 'done' : ''}" id="bDaily" type="button">${img('lich-ngay')}<span>${esc(t('daily'))}<small>${esc(t('rule_' + DAILY_RULES[new Date().getDay()].id))}</small></span>${dDone ? '<b>✓</b>' : ''}</button>
     <button class="tool ${chestOpen ? 'done' : 'glow'}" id="bChest" type="button">${img(chestOpen ? 'ruong-mo' : 'ruong-dong')}<span>${esc(t('dailyChest'))}</span>${chestOpen ? '<b>✓</b>' : ''}</button>
-    <button class="tool ${endlessOpen() ? '' : 'locked'}" id="bEndless" type="button">${img('bc-loc-xoay')}<span>${esc(t('endless'))}<small>${endlessOpen() ? esc(t('endlessBest', { n: save.endless.best || 0 })) : esc(t('chapLocked', { n: ENDLESS_AFTER }))}</small></span></button>
+    <button class="tool" id="bEndless" type="button">${img('bc-loc-xoay')}<span>${esc(t('moreModes'))}<small>${esc(t('moreModesSub'))}</small></span></button>
     <button class="tool" id="bBook" type="button">${img('dh-chia-khoa')}<span>${esc(t('rulebook'))}</span></button>`;
-  $('bEndless').onclick = () => { if (!endlessOpen()) { sound.wrong(); toast(t('chapLocked', { n: ENDLESS_AFTER })); return; } sound.select(); showEndlessIntro(); };
+  $('bEndless').onclick = () => { sound.select(); showModes(); };
   $('bBook').onclick = () => { sound.select(); showRulebook(); };
   // Thanh chọn chương
   $('chapBar').innerHTML = CHAPTERS.map(c => {
@@ -405,22 +406,24 @@ function sweepPath(path, mid) {
     g.time = Math.min(g.timeMax + 30, g.time + 3); g.timeMax = Math.max(g.timeMax, g.time);
     setTimeout(() => floater(t('goldPath'), mid.x, mid.y - 120, 'combo'), 250);
   }
+  return n;
 }
 
 function startGame(start) {
   closeModal(); stopZoo();
   const { def, region, rescueIdx, li, daily } = start;
-  const gen = generateLevel({ ...def, include: [rescueIdx] }, daily ? makeRng(start.seed) : rand);
+  const gen = generateLevel({ ...def, include: [rescueIdx] }, start.seed != null ? makeRng(start.seed) : rand);
   const charges = {};
   for (const k of Object.keys(CONFIG.skills)) charges[k] = skillUnlocked(k) ? CONFIG.skills[k].charges : 0;
   game = {
     start, li, def, daily: !!daily, lab: start.lab ?? null, stats: { bloom: 0, gems: 0, ghosts: 0 }, ghostTimer: 0, relax: !!save.relax && !daily, region, board: gen.board, goal: gen.goal, rescueIdx, score: 0,
     time: def.time, timeMax: def.time, sel: null, combo: 0, lastMatch: 0, energy: 0, charges,
-    endless: start.endless || null,
+    endless: start.endless || null, duel: start.duel ? { turn: 0, scores: [0, 0], left: start.duel.turnTime, turnTime: start.duel.turnTime, size: start.duel.size } : null, custom: start.custom || null,
     shuffles: CONFIG.shufflesPerLevel + (start.endless ? start.endless.buffs.shuffle : 0), targeting: null, greyTimer: 0, over: false, paused: false, busy: false,
     total: gen.board.clearableLeft(), cagesTotal: gen.board.cagesLeft(), tutorial: false, tutQueue: [],
     frozen: 0, elapsed: 0, evTimer: 0, evCount: 0, events: daily || (li >= 1 && !def.guide), bossHit: 0,
   };
+  if (game.duel) { game.relax = true; for (const k of Object.keys(game.charges)) game.charges[k] = 0; }
   if (start.endless) game.energy = Math.min(90, start.endless.buffs.energy * 30);
   sound.setTheme(start.endless ? 9 : li >= 0 ? chapterOf(li).id : 1);
   setBg(region.bg);
@@ -556,6 +559,200 @@ function endlessLose(g) {
   }), 600);
 }
 
+// ---------- Chơi thêm: Vô tận · Đấu đôi · Tự tạo màn ----------
+const DUEL_AFTER = 12, MAKER_AFTER = 24;
+function showModes() {
+  const item = (id, ico, name, sub, open, lockN) => `<button class="mode ${open ? '' : 'locked'}" id="${id}" type="button">${ico}<span><b>${esc(name)}</b><small>${esc(open ? sub : t('chapLocked', { n: lockN }))}</small></span>${open ? '' : ICON.lock}</button>`;
+  modal(`<h3>${esc(t('moreModes'))}</h3><div class="modes">
+    ${item('mdEnd', img('bc-loc-xoay'), t('endless'), t('endlessBest', { n: save.endless.best || 0 }), endlessOpen(), ENDLESS_AFTER)}
+    ${item('mdDuel', '<span class="emo">⚔️</span>', t('duel'), t('duelSub'), done(DUEL_AFTER - 1), DUEL_AFTER)}
+    ${item('mdMake', '<span class="emo">🛠</span>', t('maker'), t('makerSub'), done(MAKER_AFTER - 1), MAKER_AFTER)}
+  </div><div class="btns"><button class="btn cream" id="mClose" type="button">${t('back')}</button></div>`, root => {
+    const go = (id, ok, fn) => { $(id).onclick = () => { if (!ok) { sound.wrong(); toast(t('locked')); return; } sound.select(); fn(); }; };
+    go('mdEnd', endlessOpen(), showEndlessIntro);
+    go('mdDuel', done(DUEL_AFTER - 1), showDuelSetup);
+    go('mdMake', done(MAKER_AFTER - 1), () => showMaker());
+    $('mClose').onclick = closeModal;
+  });
+}
+
+// ---------- Đấu đôi trên 1 máy: thay phiên, ai quét được nhiều hơn thì thắng ----------
+const DUEL_SIZES = {
+  s: { rows: 8, cols: 6, types: 9, terrain: { seeds: 8, gems: 6, gemsOut: 2, thorns: 4 } },
+  m: { rows: 9, cols: 7, types: 11, terrain: { seeds: 10, gems: 8, gemsOut: 2, thorns: 6, keys: 2, gates: 2 } },
+  l: { rows: 10, cols: 7, types: 12, terrain: { seeds: 10, gems: 8, gemsOut: 2, thorns: 6, ghosts: 3, portals: 1, holes: 3 } },
+};
+function showDuelSetup() {
+  const w = save.duelWins || [0, 0];
+  modal(`<span class="emo big">⚔️</span><h3>${esc(t('duel'))}</h3><p>${esc(t('duelRules'))}</p>
+    <p class="sub">${esc(t('duelTally', { a: w[0], b: w[1] }))}</p>
+    <div class="btns">
+      <button class="btn green" data-s="s" type="button">${esc(t('duelSize_s'))}</button>
+      <button class="btn green" data-s="m" type="button">${esc(t('duelSize_m'))}</button>
+      <button class="btn green" data-s="l" type="button">${esc(t('duelSize_l'))}</button>
+      <button class="btn cream" id="mClose" type="button">${t('back')}</button></div>`, root => {
+    root.querySelectorAll('[data-s]').forEach(b => b.onclick = () => startDuel(b.dataset.s));
+    $('mClose').onclick = showModes;
+  });
+}
+function startDuel(size) {
+  const def = { ...DUEL_SIZES[size], time: 999, goal: 'clear' };
+  const tut = { seeds: 'terrain', gems: 'gems', thorns: 'thorn', keys: 'key', ghosts: 'ghost', portals: 'portal' };
+  def.tutorial = Object.keys(def.terrain).map(k => tut[k]).find(k => k && !save.tut[k]);
+  const pool = rescued().length ? rescued() : [0];
+  startGame({ li: -1, duel: { turnTime: 12, size }, def, region: REGIONS[Math.floor(rand() * REGIONS.length)], rescueIdx: pool[Math.floor(rand() * pool.length)] });
+  setTimeout(() => toast(t('duelStart')), 400);
+}
+function duelScored(pts, swept, mid) {
+  const d = game.duel; d.scores[d.turn] += pts;
+  if (swept >= 3) { d.left = d.turnTime; floater(t('duelExtra'), mid.x, mid.y - 150, 'combo'); renderHud(); return; }
+  duelNext();
+}
+function duelNext() {
+  const d = game.duel; deselect(); d.turn = 1 - d.turn; d.left = d.turnTime; sound.boing();
+  eventBanner(null, t('duelYourTurn', { n: d.turn + 1 }));
+  renderHud();
+}
+function duelEnd(g) {
+  const [a, b] = g.duel.scores, win = a === b ? -1 : a > b ? 0 : 1;
+  if (win >= 0) { save.duelWins = save.duelWins || [0, 0]; save.duelWins[win]++; persist(); }
+  $('evban').classList.remove('on');
+  document.body.classList.remove('duel1', 'duel2');
+  scene.setColorTarget(1); scene.celebrate(g.rescueIdx, k => sound.firework(k)); sound.win();
+  setTimeout(() => modal(`<span class="emo big">${win < 0 ? '🤝' : '🏆'}</span><h3>${esc(win < 0 ? t('duelDraw') : t('duelWin', { n: win + 1 }))}</h3>
+    <p class="duelres"><span class="dp p1">${esc(t('player', { n: 1 }))}<b>${a}</b></span><span class="dp p2">${esc(t('player', { n: 2 }))}<b>${b}</b></span></p>
+    <p class="sub">${esc(t('duelTally', { a: save.duelWins[0], b: save.duelWins[1] }))}</p>
+    <div class="btns"><button class="btn green" id="mAgain" type="button">${esc(t('duelAgain'))}</button><button class="btn cream" id="mMap" type="button">${t('toMap')}</button></div>`, () => {
+    $('mAgain').onclick = () => startDuel(g.duel.size); $('mMap').onclick = showMap;
+  }), 900);
+}
+
+// ---------- Tự tạo màn: chọn công thức bàn, chơi thử, chia sẻ bằng mã ----------
+const MAKER_FIELDS = [
+  ['rows', 6, 10, 1], ['cols', 5, 8, 1], ['types', 6, 14, 1], ['time', 90, 300, 15],
+  ['seeds', 0, 20, 1], ['gems', 0, 14, 1], ['thorns', 0, 14, 1], ['ghosts', 0, 6, 1], ['keys', 0, 4, 1], ['portals', 0, 2, 1], ['mirrors', 0, 8, 1], ['arrows', 0, 8, 1], ['holes', 0, 5, 1], ['ice', 0, 6, 1], ['cages', 0, 4, 1],
+];
+const MAKER_GOALS = ['clear', 'bloom', 'gems', 'ghosts', 'keys'];
+const makerDefault = () => ({ name: '', rows: 8, cols: 6, types: 9, time: 180, seeds: 6, gems: 6, thorns: 4, ghosts: 0, keys: 0, portals: 0, mirrors: 0, arrows: 0, holes: 0, ice: 0, cages: 0, goal: 'gems', need: 5, seed: (Math.random() * 1e6) | 0 });
+const goalMax = m => ({ clear: 0, bloom: m.seeds, gems: m.gems, ghosts: m.ghosts, keys: m.keys })[m.goal];
+function makerFix(m) {
+  for (const [k, lo, hi] of MAKER_FIELDS) m[k] = Math.max(lo, Math.min(hi, Math.round(+m[k] || 0)));
+  const cells = m.rows * m.cols;
+  m.holes = Math.min(m.holes, Math.max(0, cells - 20));
+  const tiles = cells - m.holes;
+  m.seeds = Math.min(m.seeds, Math.floor(tiles * 0.4)); m.gems = Math.min(m.gems, Math.floor(tiles * 0.3)); m.keys = Math.min(m.keys, 4);
+  m.ice = Math.min(m.ice, Math.floor(tiles / 6)); m.cages = Math.min(m.cages, Math.floor(tiles / 10));
+  if (!MAKER_GOALS.includes(m.goal)) m.goal = 'clear';
+  if (m.goal !== 'clear' && goalMax(m) === 0) m.goal = 'clear';
+  m.need = m.goal === 'clear' ? 0 : Math.max(1, Math.min(goalMax(m), Math.round(+m.need || 1)));
+  m.name = String(m.name || '').slice(0, 24);
+  return m;
+}
+function makerDef(m) {
+  const T = { seeds: m.seeds, gems: m.gems, thorns: m.thorns, ghosts: m.ghosts, keys: m.keys, gates: m.keys, portals: m.portals, mirrors: m.mirrors, arrows: m.arrows, holes: m.holes };
+  const any = Object.values(T).some(v => v > 0);
+  const tut = { seeds: 'terrain', gems: 'gems', thorns: 'thorn', ghosts: 'ghost', keys: 'key', portals: 'portal', mirrors: 'mirror', arrows: 'arrow' };
+  return { rows: m.rows, cols: m.cols, types: m.types, time: m.time, terrain: any ? T : undefined, goal: m.goal, need: m.need, ice: m.ice, cages: m.cages,
+    tutorial: Object.keys(tut).filter(k => T[k] > 0).map(k => tut[k]).find(k => !save.tut[k]) };
+}
+const KEYS_M = ['rows', 'cols', 'types', 'time', 'seeds', 'gems', 'thorns', 'ghosts', 'keys', 'portals', 'mirrors', 'arrows', 'holes', 'ice', 'cages', 'need', 'seed'];
+const makerCode = m => 'NTM1.' + b64u(new TextEncoder().encode(JSON.stringify([m.name, MAKER_GOALS.indexOf(m.goal), ...KEYS_M.map(k => m[k])])));
+function makerRead(code) {
+  const c = (code || '').replace(/\s+/g, ''), mm = /^NTM1\.([A-Za-z0-9_-]+)$/.exec(c);
+  if (!mm) throw new Error('format');
+  const a = JSON.parse(new TextDecoder().decode(unb64u(mm[1])));
+  if (!Array.isArray(a) || a.length !== KEYS_M.length + 2) throw new Error('data');
+  const m = { name: a[0], goal: MAKER_GOALS[a[1]] || 'clear' }; KEYS_M.forEach((k, i) => { m[k] = a[i + 2]; });
+  return makerFix(m);
+}
+function makerCheck(m) {
+  const gen = generateLevel(makerDef(m), makeRng(m.seed));
+  return gen && solvable(gen.board, makeRng(1), 6);
+}
+function showMaker(m0) {
+  const m = makerFix({ ...makerDefault(), ...(m0 || {}) });
+  const stepper = ([k, lo, hi, st]) => `<div class="mrow"><span>${esc(t('mk_' + k))}</span><div class="stp"><button type="button" data-k="${k}" data-d="-${st}">−</button><b id="mv_${k}">${m[k]}</b><button type="button" data-k="${k}" data-d="${st}">+</button></div></div>`;
+  modal(`<h3>🛠 ${esc(t('maker'))}</h3>
+    <input class="mkname" id="mkName" maxlength="24" placeholder="${esc(t('mkNamePh'))}" value="${esc(m.name)}">
+    <div class="mkgrid">${MAKER_FIELDS.map(stepper).join('')}
+      <div class="mrow wide"><span>${esc(t('mk_goal'))}</span><div class="seg" id="mkGoal">${MAKER_GOALS.map(gk => `<button type="button" data-v="${gk}" class="${gk === m.goal ? 'on' : ''}">${esc(t('mkGoal_' + gk))}</button>`).join('')}</div></div>
+      <div class="mrow" id="needRow" ${m.goal === 'clear' ? 'hidden' : ''}><span>${esc(t('mk_need'))}</span><div class="stp"><button type="button" data-k="need" data-d="-1">−</button><b id="mv_need">${m.need}</b><button type="button" data-k="need" data-d="1">+</button></div></div>
+    </div>
+    <div class="btns"><button class="btn green" id="mkPlay" type="button">${esc(t('mkPlay'))}</button>
+      <button class="btn cream" id="mkShare" type="button">${esc(t('mkShare'))}</button>
+      <button class="btn cream" id="mkList" type="button">${esc(t('mkMine'))}</button>
+      <button class="btn cream" id="mkBack" type="button">${t('back')}</button></div>`, root => {
+    const refresh = () => { makerFix(m); for (const [k] of MAKER_FIELDS) $('mv_' + k).textContent = m[k]; $('mv_need').textContent = m.need; $('needRow').hidden = m.goal === 'clear';
+      root.querySelectorAll('#mkGoal button').forEach(b => b.classList.toggle('on', b.dataset.v === m.goal)); };
+    root.querySelectorAll('.stp button').forEach(b => b.onclick = () => { m[b.dataset.k] += +b.dataset.d; sound.select(); refresh(); });
+    root.querySelectorAll('#mkGoal button').forEach(b => b.onclick = () => { m.goal = b.dataset.v; if (m.goal !== 'clear' && goalMax(m) === 0) toast(t('mkGoalNone')); sound.select(); refresh(); });
+    $('mkName').oninput = e => { m.name = e.target.value; };
+    $('mkPlay').onclick = () => {
+      refresh(); if (!makerCheck(m)) { m.seed = (m.seed + 7) % 1e6; if (!makerCheck(m)) { sound.wrong(); toast(t('mkHard'), 2600); return; } }
+      makerSave(m); startCustom(m);
+    };
+    $('mkShare').onclick = () => { refresh(); makerSave(m); showMakerCode(m); };
+    $('mkList').onclick = showMakerList;
+    $('mkBack').onclick = showModes;
+  });
+}
+function makerSave(m) {
+  const code = makerCode(m), list = save.custom || (save.custom = []);
+  const i = list.findIndex(x => x.code === code); if (i >= 0) list.splice(i, 1);
+  list.unshift({ name: m.name || t('custom'), code }); list.length = Math.min(list.length, 12); persist();
+}
+function startCustom(m) {
+  const pool = rescued().length ? rescued() : [0];
+  startGame({ li: -1, custom: { ...m }, def: makerDef(m), seed: m.seed, region: REGIONS[m.seed % REGIONS.length], rescueIdx: pool[m.seed % pool.length] });
+}
+function shareText(text) {
+  const app = window.NTApp;
+  try { if (app && app.share) { app.share(text); return; } if (navigator.share) { navigator.share({ text }).catch(() => {}); return; } } catch (e) { /* thử chép */ }
+  copyText(text);
+}
+async function copyText(text) {
+  let ok = false;
+  try { if (window.NTApp && window.NTApp.copy) { window.NTApp.copy(text); ok = true; } else { await navigator.clipboard.writeText(text); ok = true; } } catch (e) { /* bỏ qua */ }
+  toast(ok ? t('backupCopied') : t('backupSelect'));
+  return ok;
+}
+function showMakerCode(m) {
+  const code = makerCode(m);
+  modal(`<h3>${esc(t('mkShare'))}</h3><p class="sub">${esc(t('mkShareSub'))}</p><textarea class="codebox" readonly rows="3" id="mkCode">${esc(code)}</textarea>
+    <div class="btns"><button class="btn green" id="mkS" type="button">${esc(t('backupShare'))}</button><button class="btn cream" id="mkC" type="button">${esc(t('backupCopy'))}</button>
+    <button class="btn cream" id="mkB" type="button">${t('back')}</button></div>`, () => {
+    $('mkS').onclick = () => shareText(code);
+    $('mkC').onclick = async () => { if (!(await copyText(code))) { $('mkCode').focus(); $('mkCode').select(); } };
+    $('mkB').onclick = () => showMaker(m);
+  });
+}
+function showMakerList() {
+  const list = save.custom || [];
+  modal(`<h3>${esc(t('mkMine'))}</h3>
+    <div class="lablist">${list.length ? list.map((x, i) => `<div class="labitem mk"><b>${i + 1}</b><span>${esc(x.name)}</span><button class="btn green sm" data-p="${i}" type="button">▶</button><button class="btn cream sm" data-e="${i}" type="button">✏️</button><button class="btn cream sm" data-d="${i}" type="button">🗑</button></div>`).join('') : `<p class="sub">${esc(t('mkEmpty'))}</p>`}</div>
+    <p class="sub">${esc(t('mkImportSub'))}</p><textarea class="codebox" id="mkIn" rows="2" placeholder="NTM1..."></textarea>
+    <div class="btns"><button class="btn green" id="mkImp" type="button">${esc(t('mkImport'))}</button><button class="btn cream" id="mkNew" type="button">${esc(t('mkNew'))}</button><button class="btn cream" id="mkB" type="button">${t('back')}</button></div>`, root => {
+    const get = i => { try { return makerRead(list[i].code); } catch (e) { toast(t('restoreBad')); return null; } };
+    root.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const m = get(+b.dataset.p); if (m) startCustom(m); });
+    root.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { const m = get(+b.dataset.e); if (m) showMaker(m); });
+    root.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { list.splice(+b.dataset.d, 1); persist(); showMakerList(); });
+    $('mkImp').onclick = () => { let m; try { m = makerRead($('mkIn').value); } catch (e) { sound.wrong(); toast(t('restoreBad'), 2400); return; } makerSave(m); sound.free(); toast(t('mkImported', { name: m.name || t('custom') })); showMakerList(); };
+    $('mkNew').onclick = () => showMaker();
+    $('mkB').onclick = showModes;
+  });
+}
+function customWin(g, stars) {
+  addCoins(stars);
+  scene.setColorTarget(1); scene.celebrate(g.rescueIdx, k => sound.firework(k)); sound.win(); vibrate(40); renderHud();
+  const m = g.custom;
+  setTimeout(() => modal(`<div class="starrow">${[0, 1, 2].map(k => ICON.star(GOLD).replace('<svg', `<svg class="${k < stars ? 'on' : 'off'}"`)).join('')}</div>
+    <h3>${esc(t('mkWin', { name: m.name || t('custom') }))}</h3><p class="sub">${t('score')}: <b>${g.score.toLocaleString()}</b></p>
+    <div class="btns"><button class="btn green" id="mAgain" type="button">${t('retry')}</button><button class="btn cream" id="mShare" type="button">${esc(t('mkShare'))}</button>
+    <button class="btn cream" id="mEdit" type="button">${esc(t('mkEdit'))}</button><button class="btn cream" id="mMap" type="button">${t('toMap')}</button></div>`, () => {
+    $('mAgain').onclick = () => startCustom(m); $('mShare').onclick = () => showMakerCode(m); $('mEdit').onclick = () => showMaker(m); $('mMap').onclick = showMap;
+  }), 1300);
+}
+
 // ---------- Chuyện mở chương ----------
 function showChapterStory(ch) {
   save.seenChap[ch.id] = true; persist(); sound.free();
@@ -594,7 +791,8 @@ async function showBackup(back) {
   modal(`<h3>${esc(t('backupTitle'))}</h3><p class="sub">${esc(t('backupSub'))}</p>
     <textarea class="codebox" id="bCode" readonly rows="5">${esc(code)}</textarea>
     <p class="sub">${esc(t('backupInfo', { n: starSum(save), c: code.length }))}</p>
-    <div class="btns"><button class="btn green" id="bShare" type="button">${esc(t('backupShare'))}</button>
+    <div class="btns"><button class="btn green" id="bFile" type="button">📄 ${esc(t('backupFile'))}</button>
+    <button class="btn cream" id="bShare" type="button">${esc(t('backupShare'))}</button>
     <button class="btn cream" id="bCopy" type="button">${esc(t('backupCopy'))}</button>
     <button class="btn cream" id="bBack" type="button">${t('back')}</button></div>`, () => {
     const ta = $('bCode');
@@ -603,6 +801,12 @@ async function showBackup(back) {
       try { if (app && app.copy) { app.copy(code); ok = true; } else { await navigator.clipboard.writeText(code); ok = true; } } catch (e) { /* tự chọn chữ */ }
       if (!ok) { ta.focus(); ta.select(); }
       toast(ok ? t('backupCopied') : t('backupSelect'));
+    };
+    $('bFile').onclick = () => {
+      const name = `noi-thu-3d-sao-luu-${dayKey()}.txt`;
+      if (app && app.saveFile) { window.__fileSaved = ok => toast(ok ? t('fileSaved') : t('fileFail'), 2400); app.saveFile(code, name); return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([code], { type: 'text/plain' })); a.download = name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast(t('fileSaved'));
     };
     $('bShare').onclick = async () => {
       const name = `noi-thu-3d-sao-luu-${dayKey()}.txt`;
@@ -620,8 +824,17 @@ function showRestore(back) {
   modal(`<h3>${esc(t('restoreTitle'))}</h3><p class="sub">${esc(t('restoreSub'))}</p>
     <textarea class="codebox" id="rCode" rows="5" placeholder="NT2..."></textarea>
     <div class="btns"><button class="btn green" id="rGo" type="button">${esc(t('restoreGo'))}</button>
-    <button class="btn cream" id="rBack" type="button">${t('back')}</button></div>`, () => {
+    <button class="btn cream" id="rFile" type="button">📄 ${esc(t('restoreFile'))}</button>
+    <button class="btn cream" id="rBack" type="button">${t('back')}</button></div>
+    <input type="file" id="rPick" accept=".txt,text/plain" hidden>`, () => {
     $('rBack').onclick = back || closeModal;
+    const fill = text => { $('rCode').value = String(text || '').trim(); if ($('rCode').value) $('rGo').click(); };
+    $('rFile').onclick = () => {
+      const app = window.NTApp;
+      if (app && app.openFile) { window.__fileOpened = text => { if (text == null) toast(t('fileFail')); else fill(text); }; app.openFile(); return; }
+      $('rPick').click();
+    };
+    $('rPick').onchange = e => { const f = e.target.files[0]; if (!f) return; const fr = new FileReader(); fr.onload = () => fill(fr.result); fr.readAsText(f); };
     $('rGo').onclick = async () => {
       let data;
       try { data = await readBackup($('rCode').value); } catch (e) { sound.wrong(); toast(t('restoreBad'), 2600); return; }
@@ -661,11 +874,13 @@ function goalDone() {
 
 function renderHud() {
   const g = game;
-  $('lvChip').innerHTML = g.endless ? `${img('bc-loc-xoay', 'ico')}${esc(t('endlessStage', { n: g.endless.stage }))}` : g.lab != null ? `${img('bc-pha-le', 'ico')}${esc(t('lab'))} ${g.lab + 1}` : g.daily ? `${img('lich-ngay', 'ico')}${esc(t('daily'))}` : `${face(g.rescueIdx)}${t('level')} ${g.li + 1}`;
+  $('lvChip').innerHTML = g.duel ? `⚔️ ${esc(t('duel'))}` : g.custom ? `🛠 ${esc(g.custom.name || t('custom'))}` : g.endless ? `${img('bc-loc-xoay', 'ico')}${esc(t('endlessStage', { n: g.endless.stage }))}` : g.lab != null ? `${img('bc-pha-le', 'ico')}${esc(t('lab'))} ${g.lab + 1}` : g.daily ? `${img('lich-ngay', 'ico')}${esc(t('daily'))}` : `${face(g.rescueIdx)}${t('level')} ${g.li + 1}`;
   $('scoreChip').textContent = g.score.toLocaleString(getLang() === 'vi' ? 'vi-VN' : 'en-US');
-  $('timeTxt').textContent = g.relax ? t('relaxOn') : fmt(g.time);
-  $('timer').classList.toggle('relax', !!g.relax);
-  const f = Math.max(0, Math.min(1, g.time / g.timeMax));
+  if (g.duel) $('scoreChip').innerHTML = `<span class="dp p1 ${g.duel.turn === 0 ? 'on' : ''}">${g.duel.scores[0]}</span><span class="dp p2 ${g.duel.turn === 1 ? 'on' : ''}">${g.duel.scores[1]}</span>`;
+  document.body.classList.toggle('duel1', !!g.duel && g.duel.turn === 0); document.body.classList.toggle('duel2', !!g.duel && g.duel.turn === 1);
+  $('timeTxt').textContent = g.duel ? t('duelTurn', { n: g.duel.turn + 1, s: Math.max(0, Math.ceil(g.duel.left)) }) : g.relax ? t('relaxOn') : fmt(g.time);
+  $('timer').classList.toggle('relax', !!g.relax && !g.duel);
+  const f = g.duel ? Math.max(0, Math.min(1, g.duel.left / g.duel.turnTime)) : Math.max(0, Math.min(1, g.time / g.timeMax));
   $('timerBar').style.transform = `scaleX(${f})`;
   $('timer').classList.toggle('low', f < 0.2 && !(g.frozen > 0));
   $('timer').classList.toggle('frozen', g.frozen > 0);
@@ -792,7 +1007,8 @@ function doMatch(a, b, path) {
   const ev = g.board.apply(a, b);
   sound.match(g.combo); vibrate(12);
   const mid = scene.project(...path[Math.floor(path.length / 2)]);
-  if (g.board.terrain) sweepPath(path, mid);
+  const pre = g.score;
+  const swept = g.board.terrain ? sweepPath(path, mid) || 0 : 0;
   if (ev.cracked.length) {
     for (const t2 of ev.cracked) scene.crack(t2);
     scene.setSelected(a, false); scene.setSelected(b, false);
@@ -803,6 +1019,7 @@ function doMatch(a, b, path) {
   if (g.combo >= 2 && !goalDone()) floater(t('combo', { n: g.combo }), mid.x, mid.y, 'combo');
   g.energy += 8 + g.combo * 3;
   if (g.energy >= 100) grantEnergy();
+  if (g.duel) duelScored(g.score - pre, swept, mid);
   afterChange();
 }
 
@@ -1005,6 +1222,11 @@ function onFrame() {
   g.elapsed += dt;
   if (g.frozen > 0) { g.frozen = Math.max(0, g.frozen - dt); if (!g.frozen) renderHud(); }
   else if (!g.relax) g.time -= dt;
+  if (g.duel && !g.busy) {
+    const d = g.duel; d.left -= dt;
+    if (d.left <= 0) { deselect(); toast(t('duelTimeUp', { n: d.turn + 1 })); duelNext(); }
+    if (((d.left * 4) | 0) !== d._hud) { d._hud = (d.left * 4) | 0; renderHud(); }
+  }
   if (g.def.boss) {
     g.greyTimer += dt;
     if (g.greyTimer >= g.def.boss.every) { g.greyTimer = 0; bossAttack(); if (g.over) return; }
@@ -1031,6 +1253,8 @@ function win() {
   const stars = starsFor(g);
   if (g.lab != null) { winLab(g, stars); return; }
   if (g.endless) { endlessWin(g); return; }
+  if (g.duel) { duelEnd(g); return; }
+  if (g.custom) { customWin(g, stars); return; }
   let first = false, coins = 0, unlock = null;
   if (g.daily) {
     const k = dayKey(); first = !(save.daily[k] > 0);
@@ -1087,6 +1311,7 @@ function lose(reason) {
   g.over = true; deselect(); sound.lose(); vibrate([30, 40, 30]);
   renderHud();
   if (g.endless) { endlessLose(g, reason); return; }
+  if (g.duel) { duelEnd(g); return; }
   setTimeout(() => modal(`${face(g.rescueIdx, 'face bigface')}
     <h3>${esc(reason === 'grey' ? t('loseGrey') : t('loseTime'))}</h3><p class="sub">${esc(t('loseSub'))}</p>
     <div class="btns"><button class="btn green" id="mRetry" type="button">${t('retry')}</button>
@@ -1098,7 +1323,7 @@ function lose(reason) {
 function pauseGame() {
   const g = game; if (!g || g.over || g.paused) return;
   g.paused = true; sound.select();
-  modal(`<h3>${t('pause')}</h3><p class="sub">${g.endless ? esc(t('endlessStage', { n: g.endless.stage })) : g.lab != null ? esc(t('lab')) + ' ' + (g.lab + 1) : g.daily ? esc(t('daily')) : `${t('level')} ${g.li + 1}`} · ${t('score')} ${g.score} · ${fmt(g.time)}</p>
+  modal(`<h3>${t('pause')}</h3><p class="sub">${g.duel ? esc(t('duel')) : g.custom ? esc(g.custom.name || t('custom')) : g.endless ? esc(t('endlessStage', { n: g.endless.stage })) : g.lab != null ? esc(t('lab')) + ' ' + (g.lab + 1) : g.daily ? esc(t('daily')) : `${t('level')} ${g.li + 1}`} · ${t('score')} ${g.score} · ${fmt(g.time)}</p>
     <div class="btns"><button class="btn green" id="mResume" type="button">${t('resume')}</button>
     <button class="btn cream" id="mRestart" type="button">${t('restart')}</button>
     <button class="btn cream" id="mSet" type="button">${t('settings')}</button>
@@ -1274,7 +1499,7 @@ function showSettings(onClose) {
         <button class="btn cream danger" id="rYes" type="button">${t('resetYes')}</button>
         <button class="btn green" id="rNo" type="button">${t('cancel')}</button></div>`, () => {
       $('rYes').onclick = () => {
-        Object.assign(save, { stars: [], best: [], tut: {}, story: false, coins: 0, hearts: 0, deco: {}, fed: '', streak: 0, daily: {}, chestDay: '', strayDay: '', seenRegion: {}, lab: {}, seenChap: {}, endless: { best: 0, bestScore: 0 }, chap: 1 });
+        Object.assign(save, { stars: [], best: [], tut: {}, story: false, coins: 0, hearts: 0, deco: {}, fed: '', streak: 0, daily: {}, chestDay: '', strayDay: '', seenRegion: {}, lab: {}, seenChap: {}, endless: { best: 0, bestScore: 0 }, chap: 1, custom: [], duelWins: [0, 0] });
         persist(); toast(t('resetDone')); showTitle();
       };
       $('rNo').onclick = () => showSettings(onClose);
@@ -1338,7 +1563,7 @@ if (isTest) {
       const ca = scene.project(m.a.r, m.a.c), cb = scene.project(m.b.r, m.b.c);
       return { a: ca, b: cb };
     },
-    start: li => startLevel(li), settings: () => showSettings(), daily: () => startDaily(), endless: st => startEndless({ ...newRun(), stage: st || 1, seed: 5 }), backup: () => makeBackup(), restoreCode: c => readBackup(c), map: () => showMap(), zoo: () => showZoo(), save: () => save,
+    start: li => startLevel(li), settings: () => showSettings(), daily: () => startDaily(), endless: st => startEndless({ ...newRun(), stage: st || 1, seed: 5 }), backup: () => makeBackup(), restoreCode: c => readBackup(c), duel: s => startDuel(s || 's'), maker: m => showMaker(m), makerCode: m => makerCode(makerFix({ ...makerDefault(), ...m })), makerRead: c => makerRead(c), custom: m => startCustom(makerFix({ ...makerDefault(), ...m })), modes: () => showModes(), map: () => showMap(), zoo: () => showZoo(), save: () => save,
     event: kind => fireEvent(kind), boss: () => bossAttack(), skill: k => { game.charges[k] = 3; useSkill(k); }, tap: (r, c) => onTap(r, c),
     unlockAll: () => { LEVELS.forEach((_, i) => { save.stars[i] = save.stars[i] || 1; }); persist(); },
     give: n => addCoins(n), memory: () => showMemory({ li: 4 }),

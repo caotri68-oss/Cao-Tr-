@@ -6,6 +6,10 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.webkit.JavascriptInterface;
+import android.net.Uri;
+import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.OutputStream;
 import android.content.res.AssetManager;
 import android.graphics.Color;
 import android.os.Build;
@@ -34,6 +38,32 @@ public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START = "https://" + HOST + "/index.html";
     private WebView web;
+    static final int REQ_SAVE = 41, REQ_OPEN = 42;
+    String pendingSave;
+
+    void js(String code) { if (web != null) web.evaluateJavascript(code, null); }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        Uri uri = (res == RESULT_OK && data != null) ? data.getData() : null;
+        if (req == REQ_SAVE) {
+            boolean ok = false;
+            if (uri != null && pendingSave != null) {
+                try (OutputStream o = getContentResolver().openOutputStream(uri)) { o.write(pendingSave.getBytes("UTF-8")); ok = true; } catch (Exception e) { ok = false; }
+            }
+            pendingSave = null;
+            if (uri != null) js("window.__fileSaved&&__fileSaved(" + ok + ")");
+        } else if (req == REQ_OPEN && uri != null) {
+            String text = null;
+            try (InputStream in = getContentResolver().openInputStream(uri)) {
+                ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] buf = new byte[4096]; int n;
+                while ((n = in.read(buf)) > 0 && b.size() < 200000) b.write(buf, 0, n);
+                text = b.toString("UTF-8");
+            } catch (Exception e) { text = null; }
+            js("window.__fileOpened&&__fileOpened(" + (text == null ? "null" : JSONObject.quote(text)) + ")");
+        }
+    }
 
     @Override
     protected void onCreate(Bundle state) {
@@ -77,6 +107,23 @@ public class MainActivity extends Activity {
         public void share(String text) { act.runOnUiThread(new ShareTask(act, text)); }
         @JavascriptInterface
         public void copy(String text) { act.runOnUiThread(new CopyTask(act, text)); }
+        @JavascriptInterface
+        public void saveFile(String text, String name) { ((MainActivity) act).pendingSave = text; act.runOnUiThread(new PickTask(act, true, name)); }
+        @JavascriptInterface
+        public void openFile() { act.runOnUiThread(new PickTask(act, false, null)); }
+    }
+    /** Mở bảng chọn file của Android: lưu file sao lưu (.txt) hoặc chọn file để khôi phục. */
+    static class PickTask implements Runnable {
+        final Activity act; final boolean save; final String name;
+        PickTask(Activity a, boolean s, String n) { act = a; save = s; name = n; }
+        public void run() {
+            Intent i = new Intent(save ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType(save ? "text/plain" : "*/*");
+            if (save) i.putExtra(Intent.EXTRA_TITLE, name);
+            try { act.startActivityForResult(i, save ? REQ_SAVE : REQ_OPEN); }
+            catch (Exception e) { ((MainActivity) act).js(save ? "window.__fileSaved&&__fileSaved(false)" : "window.__fileOpened&&__fileOpened(null)"); }
+        }
     }
     static class ShareTask implements Runnable {
         final Activity act; final String text;
