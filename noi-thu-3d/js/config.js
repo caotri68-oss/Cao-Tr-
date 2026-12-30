@@ -36,16 +36,15 @@ export const CONFIG = {
     { id: 'mouse', vi: 'Chuột', en: 'Mouse', color: '#b7b7c4' },
   ],
   // Kỹ năng gắn với thú — mở khi giải cứu được con đó.
+  // Bản 4.0: gọn còn 2 kỹ năng gắn với thú + nút Xáo bàn (luôn có).
   skills: {
     hint: { animal: 'cat', charges: 2 },
-    water: { animal: 'elephant', charges: 1 },
-    time: { animal: 'monkey', charges: 1, seconds: 15 },
     hug: { animal: 'bear', charges: 1 },
-    freeze: { animal: 'penguin', charges: 1, seconds: 10 },
-    rainbow: { animal: 'unicorn', charges: 1 },
   },
+  // Mở dần tính năng theo số màn đã qua (không bao giờ 2 thứ mới cùng lúc)
+  features: { book: 3, chest: 5, daily: 7, zoo: 9, modes: 12 },
   // Hình hiệu ứng khi dùng kỹ năng (assets/ui/<tên>.webp)
-  skillArt: { hint: 'kn-meo', water: 'kn-voi', time: 'kn-chuoi', hug: 'kn-gau', freeze: 'kn-canh-cut', rainbow: 'kn-cau-vong' },
+  skillArt: { hint: 'kn-meo', hug: 'kn-gau' },
   // Biến cố trong màn: bắt đầu từ màn 2, xen kẽ có lợi / gây khó
   events: { first: 9, every: 17, bonusLife: 12 },
   // Xu chân thưởng

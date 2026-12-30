@@ -46,6 +46,7 @@ function loadProfile(id) {
   const r = store.readSave(id);
   for (const k of Object.keys(save)) delete save[k];
   Object.assign(save, saveDefaults(), r.data || {});
+  featInit();
   setLang(save.lang); sound.sfxOn = save.sfx; sound.setMusic(save.music);
 }
 
@@ -102,6 +103,7 @@ const profStats = d => {
 };
 const fmtHours = h => h < 1 ? t('minutes', { n: Math.round(h * 60) }) : t('hours', { n: h.toFixed(1) });
 function touchDay() {
+  featInit();
   const today = dayKey(), d = save.days || (save.days = { last: '', cur: 0, best: 0 });
   if (d.last === today) return;
   const y = new Date(); y.setDate(y.getDate() - 1);
@@ -221,6 +223,13 @@ function offerResume(then) {
 const rescued = () => [...new Set(LEVELS.map((L, i) => (save.stars[i] > 0 ? animalIndex(L.rescue) : -1)).filter(i => i >= 0))];
 // Chương: mỗi chương có bản đồ riêng. Màn thử thách (tím) không bắt buộc để đi tiếp.
 const done = i => save.stars[i] > 0;
+// Mở dần tính năng theo số màn đã qua. Người chơi cũ: coi như đã biết những gì đã mở.
+const clearedN = () => LEVELS.reduce((n, _, i) => n + (save.stars[i] > 0 ? 1 : 0), 0);
+const featOn = k => clearedN() >= CONFIG.features[k];
+function featInit() {
+  if (save.seenFeat) return;
+  save.seenFeat = {}; for (const k of Object.keys(CONFIG.features)) if (featOn(k)) save.seenFeat[k] = 2;
+}
 const chapOpen = c => !c.unlockAfter || done(c.unlockAfter - 1);
 const levelOpen = i => { const c = chapterOf(i); if (!chapOpen(c)) return false; for (let k = c.from; k < i; k++) if (!LEVELS[k].challenge && !done(k)) return false; return true; };
 const curOf = c => { for (let k = c.from; k <= c.to; k++) if (!done(k) && !LEVELS[k].challenge) return k; for (let k = c.from; k <= c.to; k++) if (!done(k)) return k; return c.to; };
@@ -404,6 +413,7 @@ function fatal(msg) { $('loading').hidden = true; $('fatalMsg').textContent = ms
 function showTitle() {
   if (game && !game.over) clearRun();
   game = null; closeModal(); stopZoo(); show('scrTitle'); applyTexts(); renderWho(); renderInstall();
+  $('bZoo').hidden = !featOn('zoo');
   setBg('bg');
   scene.setMode('menu'); scene.setZooAnimals(rescued());
   scene.setColorTarget(0.6 + regionProgress() * 0.4);
@@ -443,13 +453,19 @@ function showMap() {
   $('coinPill').innerHTML = coinIco() + (save.coins || 0);
   // Nút thử thách ngày + rương mỗi ngày
   const dDone = save.daily[today] > 0, chestOpen = save.chestDay === today;
-  $('mapTools').innerHTML = `<button class="tool ${dDone ? 'done' : ''}" id="bDaily" type="button">${img('lich-ngay')}<span>${esc(t('daily'))}<small>${esc(t('rule_' + DAILY_RULES[new Date().getDay()].id))}</small></span>${dDone ? '<b>✓</b>' : ''}</button>
-    <button class="tool ${chestOpen ? 'done' : 'glow'}" id="bChest" type="button">${img(chestOpen ? 'ruong-mo' : 'ruong-dong')}<span>${esc(t('dailyChest'))}</span>${chestOpen ? '<b>✓</b>' : ''}</button>
-    <button class="tool" id="bEndless" type="button">${img('bc-loc-xoay')}<span>${esc(t('moreModes'))}<small>${esc(t('moreModesSub'))}</small></span></button>
-    <button class="tool" id="bBook" type="button">${img('dh-chia-khoa')}<span>${esc(t('rulebook'))}</span></button>`;
-  $('bEndless').onclick = () => { sound.select(); showModes(); };
-  $('bBook').onclick = () => { sound.select(); showRulebook(); };
+  const fresh = k => featOn(k) && !save.seenFeat[k];
+  const badge = k => featOn(k) && (save.seenFeat[k] || 0) < 2;
+  const tool = (k, id, cls, im, label, sub2, tick) => featOn(k) ? `<button class="tool ${cls} ${badge(k) ? 'fresh' : ''}" id="${id}" type="button">${img(im)}<span>${esc(label)}${sub2 ? `<small>${esc(sub2)}</small>` : ''}</span>${tick ? '<b>✓</b>' : badge(k) ? `<b class="new">${esc(t('newTag'))}</b>` : ''}</button>` : '';
+  $('mapTools').innerHTML = tool('daily', 'bDaily', dDone ? 'done' : '', 'lich-ngay', t('daily'), t('rule_' + DAILY_RULES[new Date().getDay()].id), dDone)
+    + tool('chest', 'bChest', chestOpen ? 'done' : 'glow', chestOpen ? 'ruong-mo' : 'ruong-dong', t('dailyChest'), '', chestOpen)
+    + tool('modes', 'bEndless', '', 'bc-loc-xoay', t('moreModes'), t('moreModesSub'))
+    + tool('book', 'bBook', '', 'dh-chia-khoa', t('rulebook'), '');
+  $('mapTools').hidden = !$('mapTools').children.length;
+  const seen = k => { if (save.seenFeat[k] !== 2) { save.seenFeat[k] = 2; persist(); } };
+  if ($('bEndless')) $('bEndless').onclick = () => { seen('modes'); sound.select(); showModes(); };
+  if ($('bBook')) $('bBook').onclick = () => { seen('book'); sound.select(); showRulebook(); };
   // Thanh chọn chương
+  $('chapBar').hidden = !CHAPTERS.some(c => c.id > 1 && chapOpen(c));
   $('chapBar').innerHTML = CHAPTERS.map(c => {
     const open = chapOpen(c); let st = 0, n = 0; for (let k = c.from; k <= c.to; k++) { st += save.stars[k] || 0; n += done(k) ? 1 : 0; }
     const isNew = open && c.id > 1 && n === 0;
@@ -463,8 +479,9 @@ function showMap() {
   });
   sound.setTheme(ch.id);
   if (ch.id > 1 && !save.seenChap[ch.id]) setTimeout(() => showChapterStory(ch), 350);
-  $('bDaily').onclick = () => { sound.select(); if (dDone) { toast(t('dailyDone')); return; } startDaily(); };
-  $('bChest').onclick = () => {
+  if ($('bDaily')) $('bDaily').onclick = () => { seen('daily'); sound.select(); if (dDone) { toast(t('dailyDone')); return; } startDaily(); };
+  if ($('bChest')) $('bChest').onclick = () => {
+    seen('chest');
     if (chestOpen) { toast(t('dailyDone')); return; }
     save.chestDay = today; addCoins(CONFIG.coins.dailyChest); sound.free();
     modal(`${img('ruong-mo', 'bigimg pop')}<h3>${esc(t('chestTitle'))}</h3><p>${esc(t('dailyChestGot', { n: CONFIG.coins.dailyChest }))}</p>
@@ -498,7 +515,7 @@ function showMap() {
   // Thú đi lạc: mỗi ngày một bạn đã cứu đi lạc ra bản đồ
   let strayHtml = '';
   const res = rescued();
-  if (save.strayDay !== today && res.length >= 2) {
+  if (save.strayDay !== today && res.length >= 2 && featOn('zoo')) {
     const r = makeRng(+today.replace(/-/g, ''));
     const who = res[Math.floor(r() * res.length)], at = ch.from + Math.floor(r() * Math.max(1, Math.min(cur - ch.from, ch.to - ch.from)));
     const sx = pts[at].x + (pts[at].x > W / 2 ? -96 : 96), sy = pts[at].y + 10;
@@ -516,7 +533,24 @@ function showMap() {
     modal(`${face(a, 'face bigface')}<h3>${esc(t('strayTitle'))}</h3><p>${esc(t('strayText', { name: animalName(a), n: CONFIG.coins.stray }))}</p>
       <div class="btns"><button class="btn green" id="mOk" type="button">${t('ok')}</button></div>`, () => { $('mOk').onclick = showMap; });
   };
-  requestAnimationFrame(() => { const el = $('mapScroll'); el.scrollTop = Math.max(0, pts[cur].y - el.clientHeight / 2); });
+  // Nút Chơi to: màn kế tiếp trong chương đang xem
+  let nxt = -1; for (let k = ch.from; k <= ch.to; k++) if (levelOpen(k) && !done(k)) { nxt = k; break; }
+  const bp = $('bMapPlay'); bp.hidden = nxt < 0;
+  if (nxt >= 0) { bp.innerHTML = `${esc(t('playLevel', { n: nxt + 1 }))}`; bp.onclick = () => { sound.select(); startLevel(nxt); }; }
+  const focus = nxt >= 0 ? nxt : cur;
+  requestAnimationFrame(() => { const el = $('mapScroll'); el.scrollTop = Math.max(0, pts[focus].y - el.clientHeight / 2); });
+  // Giới thiệu tính năng vừa mở: mỗi lần vào bản đồ tối đa 1 thẻ
+  const newK = ['book', 'chest', 'daily', 'zoo', 'modes'].find(fresh);
+  if (newK && !(ch.id > 1 && !save.seenChap[ch.id])) setTimeout(() => { if (screen === 'scrMap' && $('modal').hidden) featCard(newK); }, 450);
+}
+function featCard(k) {
+  const ico = { book: 'dh-chia-khoa', chest: 'ruong-dong', daily: 'lich-ngay', zoo: 'khu-dong-co', modes: 'bc-loc-xoay' }[k];
+  sound.free();
+  modal(`${img(ico, 'bigimg pop')}<p class="sub">${esc(t('featNew'))}</p><h3>${esc(t('feat_' + k))}</h3><p class="explain" id="fcTxt"></p>
+    <div class="btns"><button class="btn green" id="mOk" type="button" style="visibility:hidden">${esc(t('gotIt'))}</button></div>`, () => {
+    typeText($('fcTxt'), t('featDesc_' + k), () => { const b = $('mOk'); if (b) b.style.visibility = 'visible'; });
+    $('mOk').onclick = () => { save.seenFeat[k] = k === 'zoo' ? 2 : 1; persist(); closeModal(); if (k === 'zoo') showZoo(); else showMap(); };
+  });
 }
 
 // ---------- màn chơi ----------
@@ -657,7 +691,7 @@ function startGame(start, snap) {
   };
   if (game.duel) { game.relax = true; for (const k of Object.keys(game.charges)) game.charges[k] = 0; }
   if (start.endless) game.energy = Math.min(90, start.endless.buffs.energy * 30);
-  if (snap) Object.assign(game, snap.f);
+  if (snap) { Object.assign(game, snap.f); const c = {}; for (const k of Object.keys(CONFIG.skills)) c[k] = (snap.f.charges && snap.f.charges[k]) || 0; game.charges = c; game.targeting = null; }
   sound.setTheme(start.endless ? 9 : li >= 0 ? chapterOf(li).id : 1);
   setBg(region.bg);
   show('scrGame');
@@ -1144,7 +1178,7 @@ function renderHud() {
   $('timerBar').style.transform = `scaleX(${f})`;
   $('timer').classList.toggle('low', f < 0.2 && !(g.frozen > 0));
   $('timer').classList.toggle('frozen', g.frozen > 0);
-  $('energyBar').style.width = Math.min(100, g.energy) + '%';
+  const tg = document.querySelector('#skills .skill.tgt'); if (tg) tg.style.setProperty('--p', Math.min(100, g.energy).toFixed(0));
   let goalHtml = '';
   if (g.def.boss) {
     const b = g.def.boss, hp = Math.max(0, 1 - goalProgress());
@@ -1162,13 +1196,16 @@ function renderHud() {
   $('goals').innerHTML = goalHtml;
 }
 
+// Thanh kỹ năng 4.0: chỉ hiện kỹ năng đã mở + Xáo bàn. Vòng sáng quanh nút = lượt kế tiếp đang nạp.
+const openSkills = () => (game && game.duel) ? [] : Object.keys(CONFIG.skills).filter(skillUnlocked);
+function skillTarget() { const g = game, o = openSkills(); return o.length ? o.slice().sort((x, y) => g.charges[x] - g.charges[y])[0] : null; }
 function renderSkills() {
-  const g = game;
-  const html = Object.keys(CONFIG.skills).map(k => {
-    const unlocked = skillUnlocked(k), n = g.charges[k], a = animalIndex(CONFIG.skills[k].animal);
-    return `<button class="skill ${unlocked ? '' : 'locked'} ${g.targeting === k ? 'armed' : ''}" data-k="${k}" type="button" ${unlocked && n > 0 ? '' : 'disabled'} aria-label="${esc(t('skill_' + k))}" title="${esc(t('skill_' + k) + ': ' + t('skillDesc_' + k))}">
-      ${face(a)}<span class="badge">${unlocked ? n : '?'}</span></button>`;
-  }).join('') + `<button class="skill shuffle" id="bShuffle" type="button" ${g.shuffles > 0 ? '' : 'disabled'} aria-label="${t('shuffle')}" title="${t('shuffle')}">${ICON.shuffle}<span class="badge">${g.shuffles}</span></button>`;
+  const g = game, tg = skillTarget();
+  const html = openSkills().map(k => {
+    const n = g.charges[k], a = animalIndex(CONFIG.skills[k].animal);
+    return `<button class="skill ${k === tg ? 'tgt' : ''}" data-k="${k}" type="button" ${n > 0 ? '' : 'disabled'} aria-label="${esc(t('skill_' + k) + ': ' + t('skillDesc_' + k))}" style="--p:${k === tg ? Math.min(100, g.energy).toFixed(0) : 0}">
+      <span class="sk-ic">${face(a)}</span><span class="badge">${n}</span><span class="sk-lb">${esc(t('skShort_' + k))}</span></button>`;
+  }).join('') + `<button class="skill shuffle" id="bShuffle" type="button" ${g.shuffles > 0 ? '' : 'disabled'} aria-label="${t('shuffle')}"><span class="sk-ic">${ICON.shuffle}</span><span class="badge">${g.shuffles}</span><span class="sk-lb">${esc(t('skShort_shuffle'))}</span></button>`;
   $('skills').innerHTML = html;
   $('skills').querySelectorAll('[data-k]').forEach(b => b.onclick = () => useSkill(b.dataset.k));
   $('bShuffle').onclick = () => {
@@ -1208,12 +1245,6 @@ function showPreviewFor(tile) {
 function onTap(r, c) {
   const g = game; if (!canAct() || g.busy) return;
   const tile = g.board.g[r][c];
-  if (g.targeting) {
-    const k = g.targeting; g.targeting = null; renderSkills();
-    if (!tile) { toast(t('noTarget')); return; }
-    if (k === 'water') waterOn(tile); else rainbowOn(tile);
-    return;
-  }
   if (!tile) { deselect(); return; }
   if (!g.board.selectable(tile)) { scene.shake(tile); sound.wrong(); vibrate(20); return; }
   if (!g.sel) { g.sel = tile; scene.setSelected(tile, true); sound.select(); showPreviewFor(tile); return; }
@@ -1306,11 +1337,11 @@ function gainBonus(kind, mid) {
 
 function grantEnergy() {
   const g = game; g.energy = 0;
-  const open = Object.keys(CONFIG.skills).filter(skillUnlocked);
-  const quiet = goalDone();
-  if (!open.length) { g.time = Math.min(g.timeMax, g.time + 5); if (!quiet) toast(t('clockBonus', { n: 5 })); return; }
-  open.sort((x, y) => g.charges[x] - g.charges[y]);
-  g.charges[open[0]]++; if (!quiet) { toast(t('energyFull')); sound.free(); } renderSkills();
+  const k = skillTarget(), quiet = goalDone();
+  if (!k) { g.time = Math.min(g.timeMax, g.time + 5); if (!quiet) toast(t('clockBonus', { n: 5 })); return; }
+  g.charges[k]++; if (!quiet) { toast(t('skillCharged', { skill: t('skShort_' + k) })); sound.free(); }
+  renderSkills();
+  const el = document.querySelector(`#skills [data-k="${k}"]`); if (el) { el.classList.add('charged'); setTimeout(() => el.classList.remove('charged'), 700); }
 }
 
 function checkDeadlock() {
@@ -1363,6 +1394,23 @@ function skillSays(k) {
   if (first) { save.tut['sk_' + k] = 1; persist(); }
   if (k !== 'hint') toast(first ? `${t('skill_' + k)}: ${t('skillDesc_' + k)}` : t('skill_' + k));
 }
+// Phá cặp: chọn cặp có lợi nhất (gỡ lồng, ô xám, đồng hồ, thú cần gom, đường quét vật phẩm)
+function smartPair() {
+  const g = game, b = g.board;
+  if (b.terrain) return bestHint();
+  const near = (x, f) => DIRS4.some(([dr, dc]) => { const n = b.g[x.r + dr] && b.g[x.r + dr][x.c + dc]; return n && f(n); });
+  const want = g.goal.kind === 'collect' ? new Set(g.goal.items.filter(i => i.got < i.need).map(i => i.type)) : new Set();
+  const ts = b.tiles().filter(x => b.selectable(x)); let best = null, bv = -1;
+  for (let i = 0; i < ts.length; i++) for (let j = i + 1; j < ts.length; j++) {
+    const p = ts[i], q = ts[j]; if (p.type !== q.type) continue;
+    const path = b.findPath(p, q); if (!path) continue;
+    let v = 0;
+    for (const x of [p, q]) { if (near(x, n => n.cage)) v += 3; if (near(x, n => n.grey)) v += 1; if (x.clock) v += 2; if (x.bonus) v += 2; if (x.ice) v += 1; }
+    if (want.has(p.type)) v += 2;
+    if (v > bv) { bv = v; best = { a: p, b: q, path }; }
+  }
+  return best || b.findMove();
+}
 function useSkill(k) {
   const g = game; if (!canAct() || g.busy || g.charges[k] <= 0) return;
   skillSays(k);
@@ -1372,56 +1420,15 @@ function useSkill(k) {
     if (g.board.terrain) scene.showPreview([{ path: m.path, rich: true }]);
     toast(hintReason(m), 3200);
   }
-  if (k === 'time') {
-    g.charges.time--; g.time += CONFIG.skills.time.seconds; g.timeMax = Math.max(g.timeMax, g.time); sound.skill(); fxPop(CONFIG.skillArt.time);
-    floater(t('clockBonus', { n: CONFIG.skills.time.seconds }), innerWidth / 2, innerHeight * 0.45, 'time');
-  }
-  if (k === 'freeze') {
-    g.charges.freeze--; g.frozen = CONFIG.skills.freeze.seconds; sound.skill(); fxPop(CONFIG.skillArt.freeze); toast(t('frozen'));
-  }
   if (k === 'hug') {
-    const m = g.board.findMove(); if (!m) { toast(t('noMoves')); return; }
+    const m = smartPair(); if (!m) { toast(t('noMoves')); return; }
     g.charges.hug--; deselect(); sound.skill(); fxPop(CONFIG.skillArt.hug);
     renderSkills();
     doMatch(m.a, m.b, m.path);
     return;
   }
-  if (k === 'water' || k === 'rainbow') {
-    const hasTarget = k === 'water' ? g.board.tiles().some(x => x.stone || x.ice || x.cage || x.grey) : !!g.board.findMove() || g.board.tiles().some(x => g.board.selectable(x) && !x.ice);
-    if (!hasTarget) { toast(t('noTarget')); return; }
-    g.targeting = g.targeting === k ? null : k; deselect();
-    if (g.targeting) toast(k === 'water' ? t('pickTarget') : t('pickRainbow'), 2400);
-  }
   renderSkills(); renderHud();
 }
-function waterOn(tile) {
-  const g = game;
-  if (!(tile.stone || tile.ice || tile.cage || tile.grey)) { toast(t('noTarget')); return; }
-  g.charges.water--; sound.splash(); scene.splash(tile); fxPop(CONFIG.skillArt.water);
-  setTimeout(() => {
-    if (game !== g || g.over) return;
-    if (tile.stone) {
-      g.board.g[tile.r][tile.c] = null; scene.breakStone(tile);
-      const moved = g.board.applyGravity(); if (moved.length) scene.moveTiles(moved);
-    } else if (tile.ice) { tile.ice = 0; scene.crack(tile); }
-    else if (tile.cage) { tile.cage = false; tile.rocky = false; scene.freeCage(tile); sound.free(); }
-    else if (tile.grey) { tile.grey = false; scene.cleanse(tile); }
-    afterChange();
-  }, 380);
-}
-function rainbowOn(tile) {
-  const g = game;
-  const list = g.board.selectable(tile) && !tile.ice ? g.board.rainbowSet(tile.type) : [];
-  if (list.length < 2) { toast(t('noTarget')); return; }
-  g.charges.rainbow--; sound.skill(); fxPop(CONFIG.skillArt.rainbow); deselect(); scene.setHint([]);
-  const mid = scene.project(tile.r, tile.c);
-  const ev = g.board.removeSet(list);
-  g.score += 15 * list.length;
-  sound.match(3);
-  afterRemove(ev, mid);
-  afterChange();
-}
-
 // ---------- biến cố trong màn ----------
 function eventCandidates() {
   const g = game;
